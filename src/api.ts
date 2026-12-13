@@ -1,4 +1,15 @@
-import type { AppState, Bot, BotInput, Message, Settings, StreamEvent } from "../shared/types";
+import type {
+  AppState,
+  Bot,
+  BotInput,
+  Message,
+  Provider,
+  ProviderInput,
+  Room,
+  RoomInput,
+  Settings,
+  StreamEvent,
+} from "../shared/types";
 
 export class ApiError extends Error {}
 
@@ -29,32 +40,42 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   state: () => request<AppState>("GET", "/api/state"),
   saveOfficeName: (officeName: string) => request<Settings>("PUT", "/api/settings/office-name", { officeName }),
-  saveApiKey: (apiKey: string) => request<Settings>("PUT", "/api/settings/api-key", { apiKey }),
-  deleteApiKey: () => request<Settings>("DELETE", "/api/settings/api-key"),
+
+  createProvider: (input: ProviderInput) => request<Provider>("POST", "/api/providers", input),
+  updateProvider: (id: string, input: ProviderInput) => request<Provider>("PUT", `/api/providers/${id}`, input),
+  deleteProvider: (id: string) => request<{ ok: true }>("DELETE", `/api/providers/${id}`),
+  providerModels: (id: string) => request<{ models: string[]; error?: string }>("GET", `/api/providers/${id}/models`),
+
   createBot: (input: BotInput) => request<Bot>("POST", "/api/bots", input),
   updateBot: (id: string, input: BotInput) => request<Bot>("PUT", `/api/bots/${id}`, input),
   deleteBot: (id: string) => request<{ ok: true }>("DELETE", `/api/bots/${id}`),
-  messages: (botId: string) => request<Message[]>("GET", `/api/bots/${botId}/messages`),
-  clearMessages: (botId: string) => request<{ ok: true }>("DELETE", `/api/bots/${botId}/messages`),
+
+  createRoom: (input: RoomInput) => request<Room>("POST", "/api/rooms", input),
+  updateRoom: (id: string, input: RoomInput) => request<Room>("PUT", `/api/rooms/${id}`, input),
+  deleteRoom: (id: string) => request<{ ok: true }>("DELETE", `/api/rooms/${id}`),
+
+  messages: (chatId: string) => request<Message[]>("GET", `/api/chats/${chatId}/messages`),
+  clearMessages: (chatId: string) => request<{ ok: true }>("DELETE", `/api/chats/${chatId}/messages`),
 };
 
 /**
- * Send a message and read the reply as it streams in. Calls `onEvent` for each
- * event. Rejects with an ApiError if the request fails before streaming starts,
- * and with an AbortError if `signal` cancels it.
+ * Send a message to a chat (or, with `content` null, ask a room to keep
+ * talking) and read the replies as they stream in. Calls `onEvent` for each
+ * event. Rejects with an ApiError if the request fails before streaming
+ * starts, and with an AbortError if `signal` cancels it.
  */
 export async function sendMessage(
-  botId: string,
-  content: string,
+  chatId: string,
+  content: string | null,
   signal: AbortSignal,
   onEvent: (event: StreamEvent) => void,
 ): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`/api/bots/${botId}/messages`, {
+    response = await fetch(`/api/chats/${chatId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(content === null ? { continue: true } : { content }),
       signal,
     });
   } catch (err) {

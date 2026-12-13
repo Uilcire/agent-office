@@ -1,47 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
-import type { BotInput } from "../shared/types";
+import type { Bot, BotInput, RoomInput } from "../shared/types";
 import { BotForm } from "./components/BotForm";
 import { ChatList } from "./components/ChatList";
-import { ChatPane } from "./components/ChatPane";
+import { ChatPane, type OpenChat } from "./components/ChatPane";
 import { ChatIcon, GearIcon, OfficeIcon } from "./components/Icons";
 import { ConfirmDialog } from "./components/Modal";
 import { OfficeView } from "./components/Office";
+import { RoomForm } from "./components/RoomForm";
 import { SettingsView } from "./components/SettingsView";
 import { useOffice } from "./store";
 
 type View = "office" | "chats" | "settings";
 interface Route {
   view: View;
-  botId: string | null;
+  /** The open chat: a teammate's id or a room's id. */
+  chatId: string | null;
 }
 
-// The address bar holds the current screen as a hash, e.g. #/office/<bot id>,
+// The address bar holds the current screen as a hash, e.g. #/office/<chat id>,
 // so the browser's Back button and a page reload both behave as expected.
 function parseRoute(hash: string): Route {
-  const [view, botId] = hash.replace(/^#\/?/, "").split("/");
-  if (view === "chats") return { view, botId: botId || null };
-  if (view === "settings") return { view, botId: null };
-  return { view: "office", botId: botId || null };
+  const [view, chatId] = hash.replace(/^#\/?/, "").split("/");
+  if (view === "chats") return { view, chatId: chatId || null };
+  if (view === "settings") return { view, chatId: null };
+  return { view: "office", chatId: chatId || null };
 }
 
-function useRoute(): [Route, (view: View, botId?: string | null) => void] {
+function useRoute(): [Route, (view: View, chatId?: string | null) => void] {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
     const onChange = () => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  const navigate = useCallback((view: View, botId?: string | null) => {
-    window.location.hash = botId ? `/${view}/${botId}` : `/${view}`;
+  const navigate = useCallback((view: View, chatId?: string | null) => {
+    window.location.hash = chatId ? `/${view}/${chatId}` : `/${view}`;
   }, []);
   return [route, navigate];
 }
 
 type Dialog =
   | { kind: "hire" }
-  | { kind: "edit"; botId: string }
-  | { kind: "confirm-delete"; botId: string }
-  | { kind: "confirm-clear"; botId: string }
+  | { kind: "edit-bot"; id: string }
+  | { kind: "delete-bot"; id: string }
+  | { kind: "new-room" }
+  | { kind: "edit-room"; id: string }
+  | { kind: "delete-room"; id: string }
+  | { kind: "clear"; chatId: string }
   | null;
 
 const NAV: { view: View; label: string; icon: typeof OfficeIcon }[] = [
@@ -56,18 +61,27 @@ export function App() {
   const [dialog, setDialog] = useState<Dialog>(null);
 
   const { view } = route;
-  const selectedBot = route.botId ? (office.bots.find((bot) => bot.id === route.botId) ?? null) : null;
-  const selectedId = selectedBot?.id ?? null;
-  const { setOpenBot } = office;
+  const { bots, rooms, setOpenChat } = office;
+
+  let open: OpenChat | null = null;
+  const openBot = route.chatId ? bots.find((bot) => bot.id === route.chatId) : undefined;
+  const openRoom = route.chatId && !openBot ? rooms.find((room) => room.id === route.chatId) : undefined;
+  if (openBot) {
+    open = { kind: "dm", bot: openBot };
+  } else if (openRoom) {
+    const members = openRoom.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => bot !== undefined);
+    open = { kind: "room", room: openRoom, members };
+  }
+  const openId = open ? route.chatId : null;
 
   useEffect(() => {
-    setOpenBot(selectedId);
-  }, [selectedId, setOpenBot]);
+    setOpenChat(openId);
+  }, [openId, setOpenChat]);
 
-  // Drop a bot id from the address if that teammate no longer exists.
+  // Drop a chat id from the address if that teammate or room no longer exists.
   useEffect(() => {
-    if (office.status === "ready" && route.botId && !selectedBot) navigate(view);
-  }, [office.status, route.botId, selectedBot, navigate, view]);
+    if (office.status === "ready" && route.chatId && !openId) navigate(view);
+  }, [office.status, route.chatId, openId, navigate, view]);
 
   useEffect(() => {
     document.title = office.settings.officeName;
@@ -95,19 +109,39 @@ export function App() {
     );
   }
 
-  const anyUnread = office.bots.some((bot) => office.unread[bot.id]);
-  const openBot = (botId: string) => navigate(view === "settings" ? "chats" : view, botId);
-  const dialogBot = dialog && "botId" in dialog ? (office.bots.find((bot) => bot.id === dialog.botId) ?? null) : null;
+  const anyUnread = [...bots, ...rooms].some((chat) => office.unread[chat.id]);
+  const chatView = view === "settings" ? "chats" : view;
+  const openChat = (chatId: string) => navigate(chatView, chatId);
+  const closeDialog = () => setDialog(null);
+
+  const dialogBot = dialog && (dialog.kind === "edit-bot" || dialog.kind === "delete-bot") ? bots.find((bot) => bot.id === dialog.id) : undefined;
+  const dialogRoom =
+    dialog && (dialog.kind === "edit-room" || dialog.kind === "delete-room") ? rooms.find((room) => room.id === dialog.id) : undefined;
+  const clearTarget = dialog?.kind === "clear" ? (bots.find((bot) => bot.id === dialog.chatId) ?? rooms.find((room) => room.id === dialog.chatId)) : undefined;
 
   const saveBot = async (input: BotInput) => {
-    if (dialog?.kind === "edit") {
-      await office.updateBot(dialog.botId, input);
+    if (dialog?.kind === "edit-bot") {
+      await office.updateBot(dialog.id, input);
     } else {
       const bot = await office.hire(input);
       navigate(view === "settings" ? "office" : view, bot.id);
     }
-    setDialog(null);
+    closeDialog();
   };
+
+  const saveRoom = async (input: RoomInput) => {
+    if (dialog?.kind === "edit-room") {
+      await office.updateRoom(dialog.id, input);
+    } else {
+      const room = await office.createRoom(input);
+      navigate(chatView, room.id);
+    }
+    closeDialog();
+  };
+
+  /** Per chat id, who is talking there right now. */
+  const speaking: Record<string, string | null | undefined> = {};
+  for (const [chatId, turn] of Object.entries(office.streaming)) if (turn) speaking[chatId] = turn.authorId;
 
   const nav = (className: string) => (
     <nav className={className} aria-label="Main">
@@ -134,102 +168,141 @@ export function App() {
   );
 
   return (
-    <div className={`app${selectedBot ? " has-chat" : ""}`}>
+    <div className={`app${open ? " has-chat" : ""}`}>
       {nav("rail")}
 
       <main className={`main view-${view}`}>
         {view === "office" && (
           <OfficeView
             officeName={office.settings.officeName}
-            bots={office.bots}
-            streaming={office.streaming}
+            bots={bots}
+            rooms={rooms}
+            typingBots={office.typingBots}
+            speaking={speaking}
             unread={office.unread}
-            selectedBotId={selectedId}
-            onOpenBot={openBot}
+            selectedId={openId}
+            onOpenChat={openChat}
             onHire={() => setDialog({ kind: "hire" })}
+            onNewRoom={() => setDialog({ kind: "new-room" })}
           />
         )}
 
         {view === "chats" && (
           <ChatList
-            bots={office.bots}
+            bots={bots}
+            rooms={rooms}
             streaming={office.streaming}
             unread={office.unread}
-            selectedBotId={selectedId}
-            onOpenBot={openBot}
+            selectedId={openId}
+            onOpenChat={openChat}
             onHire={() => setDialog({ kind: "hire" })}
+            onNewRoom={() => setDialog({ kind: "new-room" })}
           />
         )}
 
         {view === "settings" && (
           <SettingsView
             settings={office.settings}
-            onSaveApiKey={office.saveApiKey}
-            onRemoveApiKey={office.removeApiKey}
+            providers={office.providers}
+            bots={bots}
+            onAddProvider={office.addProvider}
+            onUpdateProvider={office.updateProvider}
+            onRemoveProvider={office.removeProvider}
             onSaveOfficeName={office.saveOfficeName}
           />
         )}
 
-        {view !== "settings" && selectedBot && (
+        {view !== "settings" && open && openId && (
           <ChatPane
-            bot={selectedBot}
-            messages={office.messages[selectedBot.id]}
-            streamingText={office.streaming[selectedBot.id]}
-            error={office.chatErrors[selectedBot.id]}
-            hasKey={office.settings.hasKey}
+            chat={open}
+            bots={bots}
+            providers={office.providers}
+            entries={office.messages[openId]}
+            turn={office.streaming[openId]}
+            error={office.chatErrors[openId]}
             docked={view === "office"}
-            onSend={(content) => office.send(selectedBot.id, content)}
-            onStop={() => office.stop(selectedBot.id)}
+            onSend={(content) => office.send(openId, content)}
+            onStop={() => office.stop(openId)}
             onClose={() => navigate(view)}
-            onEdit={() => setDialog({ kind: "edit", botId: selectedBot.id })}
-            onClear={() => setDialog({ kind: "confirm-clear", botId: selectedBot.id })}
+            onEdit={() => setDialog(open.kind === "dm" ? { kind: "edit-bot", id: openId } : { kind: "edit-room", id: openId })}
+            onClear={() => setDialog({ kind: "clear", chatId: openId })}
             onOpenSettings={() => navigate("settings")}
           />
         )}
 
-        {view === "chats" && !selectedBot && (
+        {view === "chats" && !open && (
           <div className="chat-placeholder">
             <ChatIcon size={40} />
-            <p>Pick a teammate to start chatting.</p>
+            <p>Pick a teammate or a room to start chatting.</p>
           </div>
         )}
       </main>
 
       {nav("tabbar")}
 
-      {dialog?.kind === "hire" && <BotForm bot={null} onSave={saveBot} onClose={() => setDialog(null)} />}
-
-      {dialog?.kind === "edit" && dialogBot && (
+      {(dialog?.kind === "hire" || (dialog?.kind === "edit-bot" && dialogBot)) && (
         <BotForm
-          bot={dialogBot}
+          bot={dialogBot ?? null}
+          providers={office.providers}
           onSave={saveBot}
-          onDelete={() => setDialog({ kind: "confirm-delete", botId: dialogBot.id })}
-          onClose={() => setDialog(null)}
+          onDelete={dialogBot ? () => setDialog({ kind: "delete-bot", id: dialogBot.id }) : undefined}
+          onClose={closeDialog}
+          onOpenSettings={() => {
+            closeDialog();
+            navigate("settings");
+          }}
         />
       )}
 
-      {dialog?.kind === "confirm-delete" && dialogBot && (
+      {dialog?.kind === "delete-bot" && dialogBot && (
         <ConfirmDialog
           title={`Let ${dialogBot.name} go?`}
-          message={`${dialogBot.name} and the whole conversation with them will be deleted. This cannot be undone.`}
+          message={`${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every room. This cannot be undone.`}
           confirmLabel="Let go"
-          onCancel={() => setDialog({ kind: "edit", botId: dialogBot.id })}
+          onCancel={() => setDialog({ kind: "edit-bot", id: dialogBot.id })}
           onConfirm={() => {
-            setDialog(null);
+            closeDialog();
             void office.removeBot(dialogBot.id);
           }}
         />
       )}
 
-      {dialog?.kind === "confirm-clear" && dialogBot && (
+      {(dialog?.kind === "new-room" || (dialog?.kind === "edit-room" && dialogRoom)) && (
+        <RoomForm
+          room={dialogRoom ?? null}
+          bots={bots}
+          onSave={saveRoom}
+          onDelete={dialogRoom ? () => setDialog({ kind: "delete-room", id: dialogRoom.id }) : undefined}
+          onClose={closeDialog}
+        />
+      )}
+
+      {dialog?.kind === "delete-room" && dialogRoom && (
+        <ConfirmDialog
+          title={`Delete ${dialogRoom.name}?`}
+          message="The room and every message in it will be deleted. The teammates stay in the office. This cannot be undone."
+          confirmLabel="Delete room"
+          onCancel={() => setDialog({ kind: "edit-room", id: dialogRoom.id })}
+          onConfirm={() => {
+            closeDialog();
+            void office.removeRoom(dialogRoom.id);
+          }}
+        />
+      )}
+
+      {dialog?.kind === "clear" && clearTarget && (
         <ConfirmDialog
           title="Clear this chat?"
-          message={`Every message with ${dialogBot.name} will be deleted. ${dialogBot.name} stays in the office. This cannot be undone.`}
+          message={
+            "memberIds" in clearTarget
+              ? `Every message in ${clearTarget.name} will be deleted. The room itself stays. This cannot be undone.`
+              : `Every message with ${clearTarget.name} will be deleted. ${clearTarget.name} stays in the office. This cannot be undone.`
+          }
           confirmLabel="Clear chat"
-          onCancel={() => setDialog(null)}
+          onCancel={closeDialog}
           onConfirm={() => {
-            setDialog(null);
-            void office.clearChat(dialogBot.id);
+            closeDialog();
+            void office.clearChat(clearTarget.id);
           }}
         />
       )}

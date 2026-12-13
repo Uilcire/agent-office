@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  DEFAULT_MODEL,
+  CLAUDE_MODELS,
+  DEFAULT_CLAUDE_MODEL,
   EFFORTS,
   LIMITS,
-  MODELS,
+  PROVIDER_PRESETS,
   type AvatarConfig,
   type Bot,
   type BotInput,
   type Effort,
+  type Provider,
 } from "../../shared/types";
-import { ApiError } from "../api";
+import { ApiError, api } from "../api";
 import { ACCESSORIES, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_TONES, randomAvatar } from "../avatar";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../pixel/character";
 import { ChevronLeft, ChevronRight, DiceIcon } from "./Icons";
 import { Modal } from "./Modal";
 
@@ -123,27 +125,69 @@ function Stepper({
 /** The "hire a teammate" form, also used to edit an existing one. */
 export function BotForm({
   bot,
+  providers,
   onSave,
   onDelete,
   onClose,
+  onOpenSettings,
 }: {
   /** The teammate being edited, or null when hiring a new one. */
   bot: Bot | null;
+  providers: Provider[];
   onSave: (input: BotInput) => Promise<void>;
   onDelete?: () => void;
   onClose: () => void;
+  onOpenSettings: () => void;
 }) {
   const [name, setName] = useState(bot?.name ?? "");
   const [role, setRole] = useState(bot?.role ?? "");
   const [personality, setPersonality] = useState(bot?.personality ?? "");
   const [avatar, setAvatar] = useState<AvatarConfig>(() => bot?.avatar ?? randomAvatar());
-  const [model, setModel] = useState(bot?.model ?? DEFAULT_MODEL);
+  // A new hire gets the first provider; with none saved they start in demo mode.
+  const [providerId, setProviderId] = useState<string | null>(() => (bot ? bot.providerId : (providers[0]?.id ?? null)));
+  const [model, setModel] = useState(() =>
+    bot ? bot.model : providers[0]?.kind === "anthropic" ? DEFAULT_CLAUDE_MODEL : "",
+  );
   const [effort, setEffort] = useState<Effort>(bot?.effort ?? "low");
+  /** Model ids the chosen provider offers; null while they are being fetched. */
+  const [offered, setOffered] = useState<string[] | null>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const provider = providers.find((p) => p.id === providerId) ?? null;
+  const usesClaude = provider?.kind === "anthropic";
+  const modelExample = PROVIDER_PRESETS.find((preset) => preset.baseUrl === provider?.baseUrl)?.modelExample ?? "model-id";
+
+  // Other providers publish their own model lists; fetch the chosen one's.
+  useEffect(() => {
+    if (!provider || provider.kind === "anthropic") {
+      setOffered([]);
+      return;
+    }
+    let current = true;
+    setOffered(null);
+    api
+      .providerModels(provider.id)
+      .then((result) => current && setOffered(result.models))
+      .catch(() => current && setOffered([]));
+    return () => {
+      current = false;
+    };
+  }, [provider?.id, provider?.kind]);
+
+  const pickProvider = (id: string) => {
+    const next = providers.find((p) => p.id === id) ?? null;
+    setProviderId(next?.id ?? null);
+    const isClaudeModel = CLAUDE_MODELS.some((option) => option.id === model);
+    if (next?.kind === "anthropic") {
+      if (!isClaudeModel) setModel(DEFAULT_CLAUDE_MODEL);
+    } else if (isClaudeModel) {
+      setModel("");
+    }
+  };
+
   const look = (part: Partial<AvatarConfig>) => setAvatar((current) => ({ ...current, ...part }));
-  const ready = name.trim() !== "" && role.trim() !== "";
+  const ready = name.trim() !== "" && role.trim() !== "" && (provider === null || model.trim() !== "");
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -151,7 +195,15 @@ export function BotForm({
     setSaving(true);
     setError(null);
     try {
-      await onSave({ name: name.trim(), role: role.trim(), personality: personality.trim(), avatar, model, effort });
+      await onSave({
+        name: name.trim(),
+        role: role.trim(),
+        personality: personality.trim(),
+        avatar,
+        providerId: provider?.id ?? null,
+        model: model.trim(),
+        effort,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save. Try again.");
       setSaving(false);
@@ -258,15 +310,74 @@ export function BotForm({
 
         <div className="field-pair">
           <label className="field">
-            <span className="field-label">Model</span>
-            <select value={model} onChange={(event) => setModel(event.target.value)}>
-              {MODELS.map((option) => (
+            <span className="field-label">Brain (AI provider)</span>
+            <select value={provider?.id ?? ""} onChange={(event) => pickProvider(event.target.value)}>
+              <option value="">Demo mode (canned replies)</option>
+              {providers.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {option.label} ({option.blurb.toLowerCase()})
+                  {option.name}
                 </option>
               ))}
             </select>
           </label>
+
+          {usesClaude && (
+            <label className="field">
+              <span className="field-label">Model</span>
+              <select value={model} onChange={(event) => setModel(event.target.value)}>
+                {!CLAUDE_MODELS.some((option) => option.id === model) && model !== "" && <option value={model}>{model}</option>}
+                {CLAUDE_MODELS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label} ({option.blurb.toLowerCase()})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {provider && !usesClaude && (
+            <label className="field">
+              <span className="field-label">Model</span>
+              <input
+                value={model}
+                maxLength={LIMITS.model}
+                list="provider-models"
+                placeholder={offered === null ? "Loading models…" : `e.g. ${modelExample}`}
+                onChange={(event) => setModel(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <datalist id="provider-models">
+                {(offered ?? []).map((id) => (
+                  <option key={id} value={id} />
+                ))}
+              </datalist>
+            </label>
+          )}
+        </div>
+
+        {provider && !usesClaude && offered !== null && offered.length > 0 && model.trim() === "" && (
+          <div className="chips">
+            {offered.slice(0, 8).map((id) => (
+              <button key={id} type="button" className="chip" onClick={() => setModel(id)}>
+                {id}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {providers.length === 0 && (
+          <p className="field-hint">
+            No AI provider yet, so this teammate will give canned demo replies.{" "}
+            <button type="button" className="link-btn" onClick={onOpenSettings}>
+              Add one in Settings
+            </button>{" "}
+            (Claude, DeepSeek, GLM and others), then pick it here.
+          </p>
+        )}
+
+        {usesClaude && (
           <div className="field">
             <span className="field-label">Thinking</span>
             <div className="segmented" role="radiogroup" aria-label="Thinking">
@@ -285,7 +396,7 @@ export function BotForm({
               ))}
             </div>
           </div>
-        </div>
+        )}
 
         {error && (
           <p className="form-error" role="alert">
