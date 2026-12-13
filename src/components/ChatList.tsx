@@ -1,6 +1,7 @@
-import type { Bot } from "../../shared/types";
-import { Avatar } from "./Avatar";
-import { PlusIcon } from "./Icons";
+import type { Bot, MessagePreview, Room } from "../../shared/types";
+import { Avatar } from "../pixel/character";
+import type { Turn } from "../store";
+import { PlusIcon, TeamIcon } from "./Icons";
 
 function shortTime(timestamp: number): string {
   const date = new Date(timestamp);
@@ -11,36 +12,86 @@ function shortTime(timestamp: number): string {
     : date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-/** The messenger-style list of conversations, most recent first. */
+interface Row {
+  id: string;
+  name: string;
+  /** Shown when there are no messages yet. */
+  fallback: string;
+  /** The faces on the row: one for a teammate, up to two for a room. */
+  faces: Bot[];
+  isRoom: boolean;
+  lastMessage: MessagePreview | null;
+  sortAt: number;
+}
+
+/** The messenger-style list of conversations, rooms and teammates together, most recent first. */
 export function ChatList({
   bots,
+  rooms,
   streaming,
   unread,
-  selectedBotId,
-  onOpenBot,
+  selectedId,
+  onOpenChat,
   onHire,
+  onNewRoom,
 }: {
   bots: Bot[];
-  streaming: Record<string, string | undefined>;
+  rooms: Room[];
+  streaming: Record<string, Turn | undefined>;
   unread: Record<string, boolean | undefined>;
-  selectedBotId: string | null;
-  onOpenBot: (botId: string) => void;
+  selectedId: string | null;
+  onOpenChat: (chatId: string) => void;
   onHire: () => void;
+  onNewRoom: () => void;
 }) {
-  const sorted = [...bots].sort(
-    (a, b) => (b.lastMessage?.createdAt ?? b.createdAt) - (a.lastMessage?.createdAt ?? a.createdAt),
-  );
+  const nameOf = (botId: string | null) => bots.find((bot) => bot.id === botId)?.name ?? "Someone";
+
+  const rows: Row[] = [
+    ...rooms.map((room) => {
+      const members = room.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => bot !== undefined);
+      return {
+        id: room.id,
+        name: room.name,
+        fallback: members.length === 0 ? "Empty room" : members.map((bot) => bot.name).join(", "),
+        faces: members.slice(0, 2),
+        isRoom: true,
+        lastMessage: room.lastMessage,
+        sortAt: room.lastMessage?.createdAt ?? room.createdAt,
+      };
+    }),
+    ...bots.map((bot) => ({
+      id: bot.id,
+      name: bot.name,
+      fallback: bot.role,
+      faces: [bot],
+      isRoom: false,
+      lastMessage: bot.lastMessage,
+      sortAt: bot.lastMessage?.createdAt ?? bot.createdAt,
+    })),
+  ].sort((a, b) => b.sortAt - a.sortAt);
+
+  const previewText = (row: Row): string => {
+    const last = row.lastMessage;
+    if (!last) return row.fallback;
+    if (last.sender === "user") return `You: ${last.content}`;
+    return row.isRoom ? `${nameOf(last.authorId)}: ${last.content}` : last.content;
+  };
 
   return (
     <section className="chatlist" aria-label="Chats">
       <header className="chatlist-header">
         <h1>Chats</h1>
+        {bots.length > 0 && (
+          <button type="button" className="btn btn-small" onClick={onNewRoom}>
+            <TeamIcon size={16} /> Room
+          </button>
+        )}
         <button type="button" className="btn btn-small" onClick={onHire}>
           <PlusIcon size={16} /> Hire
         </button>
       </header>
 
-      {sorted.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="chatlist-empty">
           <p>No teammates yet.</p>
           <button type="button" className="btn btn-primary" onClick={onHire}>
@@ -49,32 +100,37 @@ export function ChatList({
         </div>
       ) : (
         <ul>
-          {sorted.map((bot) => {
-            const typing = streaming[bot.id] !== undefined;
+          {rows.map((row) => {
+            const turn = streaming[row.id];
             return (
-              <li key={bot.id}>
+              <li key={row.id}>
                 <button
                   type="button"
-                  className={`chatlist-row${bot.id === selectedBotId ? " is-selected" : ""}`}
-                  onClick={() => onOpenBot(bot.id)}
+                  className={`chatlist-row${row.id === selectedId ? " is-selected" : ""}`}
+                  onClick={() => onOpenChat(row.id)}
                 >
-                  <Avatar config={bot.avatar} size={46} />
+                  {row.isRoom ? (
+                    <span className={`face-stack faces-${row.faces.length}`} aria-hidden="true">
+                      {row.faces.length === 0 ? <TeamIcon size={22} /> : row.faces.map((bot) => <Avatar key={bot.id} config={bot.avatar} size={row.faces.length === 1 ? 48 : 32} />)}
+                    </span>
+                  ) : (
+                    <Avatar config={row.faces[0].avatar} size={48} />
+                  )}
                   <span className="chatlist-text">
                     <span className="chatlist-top">
-                      <strong>{bot.name}</strong>
-                      {bot.lastMessage && <time>{shortTime(bot.lastMessage.createdAt)}</time>}
+                      <strong>{row.name}</strong>
+                      {row.isRoom && <span className="chatlist-tag">Room</span>}
+                      {row.lastMessage && <time>{shortTime(row.lastMessage.createdAt)}</time>}
                     </span>
                     <span className="chatlist-preview">
-                      {typing ? (
-                        <em>typing…</em>
-                      ) : bot.lastMessage ? (
-                        `${bot.lastMessage.sender === "user" ? "You: " : ""}${bot.lastMessage.content}`
+                      {turn ? (
+                        <em>{row.isRoom && turn.authorId ? `${nameOf(turn.authorId)} is typing…` : "typing…"}</em>
                       ) : (
-                        bot.role
+                        previewText(row)
                       )}
                     </span>
                   </span>
-                  {unread[bot.id] && <span className="unread-dot" aria-label="New reply" />}
+                  {unread[row.id] && <span className="unread-dot" aria-label="New reply" />}
                 </button>
               </li>
             );

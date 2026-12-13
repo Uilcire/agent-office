@@ -1,6 +1,6 @@
 // Types and constants shared by the server (worker/) and the web client (src/).
 
-/** How a bot looks. Every field is an index or key into the lists in src/avatar.ts. */
+/** How a bot looks. Every field is an index into the lists in src/pixel/character.ts. */
 export interface AvatarConfig {
   skin: number;
   hairStyle: number;
@@ -11,6 +11,89 @@ export interface AvatarConfig {
 
 export type Effort = "low" | "medium" | "high";
 
+// ---------- providers ----------
+
+/**
+ * Which API a provider speaks. "anthropic" is Claude's own API. "openai" is
+ * the OpenAI-style chat API that most other providers (DeepSeek, GLM, Kimi,
+ * Grok, OpenRouter and so on) also accept.
+ */
+export type ProviderKind = "anthropic" | "openai";
+
+/** A saved API key and where to send requests. The key itself never leaves the server. */
+export interface Provider {
+  id: string;
+  kind: ProviderKind;
+  name: string;
+  /** Address of the API. Null for Claude, which uses Anthropic's own address. */
+  baseUrl: string | null;
+  /** Last four characters of the saved key, for display only. */
+  keyHint: string;
+  createdAt: number;
+}
+
+export interface ProviderInput {
+  kind: ProviderKind;
+  name: string;
+  baseUrl: string | null;
+  /** Required when adding a provider; when editing, omit it to keep the saved key. */
+  apiKey?: string;
+}
+
+export interface ProviderPreset {
+  id: string;
+  label: string;
+  kind: ProviderKind;
+  baseUrl: string | null;
+  /** An example model id, shown only as placeholder text. */
+  modelExample: string;
+}
+
+// The addresses below are each provider's published OpenAI-style endpoint.
+// They can be edited when adding the provider, in case one has moved.
+export const PROVIDER_PRESETS: ProviderPreset[] = [
+  { id: "anthropic", label: "Claude (Anthropic)", kind: "anthropic", baseUrl: null, modelExample: "claude-opus-5-5" },
+  { id: "deepseek", label: "DeepSeek", kind: "openai", baseUrl: "https://api.deepseek.com", modelExample: "deepseek-chat" },
+  { id: "zhipu", label: "GLM (Zhipu)", kind: "openai", baseUrl: "https://open.bigmodel.cn/api/paas/v4", modelExample: "glm-4-plus" },
+  { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1", modelExample: "gpt-4o" },
+  { id: "moonshot", label: "Kimi (Moonshot)", kind: "openai", baseUrl: "https://api.moonshot.cn/v1", modelExample: "moonshot-v1-8k" },
+  { id: "xai", label: "Grok (xAI)", kind: "openai", baseUrl: "https://api.x.ai/v1", modelExample: "grok-3" },
+  { id: "openrouter", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", modelExample: "deepseek/deepseek-chat" },
+  { id: "custom", label: "Other (OpenAI-compatible)", kind: "openai", baseUrl: "", modelExample: "model-id" },
+];
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  blurb: string;
+}
+
+/** Claude models offered in the hire form. Other providers list their own models. */
+export const CLAUDE_MODELS: ModelOption[] = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", blurb: "Smart all-rounder" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", blurb: "Fast and capable" },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", blurb: "Fastest, lowest cost" },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2", blurb: "Most capable, highest cost" },
+];
+
+export const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
+
+export const EFFORTS: { id: Effort; label: string; blurb: string }[] = [
+  { id: "low", label: "Quick", blurb: "Snappy chat replies" },
+  { id: "medium", label: "Balanced", blurb: "Thinks a bit more" },
+  { id: "high", label: "Deep", blurb: "Slower, most careful" },
+];
+
+// ---------- bots, rooms, messages ----------
+
+export interface MessagePreview {
+  content: string;
+  sender: "user" | "bot";
+  /** The bot that wrote it, when sender is "bot". */
+  authorId: string | null;
+  createdAt: number;
+}
+
 export interface Bot {
   id: string;
   name: string;
@@ -19,11 +102,14 @@ export interface Bot {
   /** Free-text personality and instructions, written by the user. */
   personality: string;
   avatar: AvatarConfig;
+  /** The provider this bot thinks with. Null means demo mode (canned replies). */
+  providerId: string | null;
   model: string;
+  /** Thinking level. Only Claude models use it. */
   effort: Effort;
   createdAt: number;
-  /** Preview of the latest message in this bot's chat, if any. */
-  lastMessage: { content: string; sender: "user" | "bot"; createdAt: number } | null;
+  /** Preview of the latest message in this bot's one-to-one chat, if any. */
+  lastMessage: MessagePreview | null;
 }
 
 export interface BotInput {
@@ -31,14 +117,36 @@ export interface BotInput {
   role: string;
   personality: string;
   avatar: AvatarConfig;
+  providerId: string | null;
   model: string;
   effort: Effort;
 }
 
+/** A group chat: the user plus several bots around one table. */
+export interface Room {
+  id: string;
+  name: string;
+  /** Bot ids in seat order, left to right. */
+  memberIds: string[];
+  createdAt: number;
+  lastMessage: MessagePreview | null;
+}
+
+export interface RoomInput {
+  name: string;
+  memberIds: string[];
+}
+
+/**
+ * A message in a chat. A one-to-one chat uses the bot's id as its chat id; a
+ * room uses the room's id.
+ */
 export interface Message {
   id: string;
-  botId: string;
+  chatId: string;
   sender: "user" | "bot";
+  /** The bot that wrote it, when sender is "bot". */
+  authorId: string | null;
   content: string;
   createdAt: number;
   /** Set on a bot message that did not finish normally. */
@@ -47,43 +155,30 @@ export interface Message {
 
 export interface Settings {
   officeName: string;
-  hasKey: boolean;
-  /** Last four characters of the saved key, for display only. */
-  keyHint: string | null;
 }
 
 export interface AppState {
   settings: Settings;
+  providers: Provider[];
   bots: Bot[];
+  rooms: Room[];
 }
 
-/** One line of the streamed reply to POST /api/bots/:id/messages (newline-delimited JSON). */
+/**
+ * One line of the streamed response to POST /api/chats/:id/messages
+ * (newline-delimited JSON). In a room, several bots take turns within one
+ * response: each turn is a "turn" event, some "delta" events, then "message",
+ * "pass" or "turn-error".
+ */
 export type StreamEvent =
-  | { type: "start"; userMessage: Message; botMessageId: string }
+  | { type: "start"; userMessage: Message | null }
+  | { type: "turn"; authorId: string; messageId: string }
   | { type: "delta"; text: string }
-  | { type: "done"; message: Message }
+  | { type: "message"; message: Message }
+  | { type: "pass"; authorId: string }
+  | { type: "turn-error"; authorId: string; message: string }
+  | { type: "done" }
   | { type: "error"; message: string };
-
-export interface ModelOption {
-  id: string;
-  label: string;
-  blurb: string;
-}
-
-export const MODELS: ModelOption[] = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5", blurb: "Smart all-rounder" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", blurb: "Fast and capable" },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", blurb: "Fastest, lowest cost" },
-  { id: "claude-fable-5-2", label: "Claude Fable 5.2", blurb: "Most capable, highest cost" },
-];
-
-export const DEFAULT_MODEL = "claude-opus-5-5";
-
-export const EFFORTS: { id: Effort; label: string; blurb: string }[] = [
-  { id: "low", label: "Quick", blurb: "Snappy chat replies" },
-  { id: "medium", label: "Balanced", blurb: "Thinks a bit more" },
-  { id: "high", label: "Deep", blurb: "Slower, most careful" },
-];
 
 export const LIMITS = {
   name: 40,
@@ -91,4 +186,8 @@ export const LIMITS = {
   personality: 4000,
   message: 20000,
   officeName: 40,
+  roomName: 40,
+  roomMembers: 8,
+  providerName: 40,
+  model: 120,
 };

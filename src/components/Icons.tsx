@@ -107,3 +107,23 @@ export const ChevronRight = (p: Props) => (
     <path d="M10 6l6 6-6 6" />
   </Icon>
 );
+
+export const PlayIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M8 5.5v13l10-6.500z" fill="currentColor" />
+  </Icon>
+);
+
+export const TeamIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="9" cy="9" r="3.200" />
+    <path d="M3 19c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500" />
+    <path d="M15.500 6.200a3 3 0 0 1 0 5.600M17.500 14c2.100.700 3.500 2.500 3.500 5" />
+  </Icon>
+);
+
+export const TrashIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.800 12.500h9.400L17.500 7" />
+  </Icon>
+);

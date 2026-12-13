@@ -1,38 +1,126 @@
-import type { AvatarConfig, Bot, BotInput, Effort, Message, Settings } from "../shared/types";
+import type {
+  AvatarConfig,
+  Bot,
+  BotInput,
+  Effort,
+  Message,
+  MessagePreview,
+  Provider,
+  ProviderKind,
+  Room,
+  Settings,
+} from "../shared/types";
 
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS settings (
-     key TEXT PRIMARY KEY,
-     value TEXT NOT NULL
-   )`,
-  `CREATE TABLE IF NOT EXISTS bots (
-     id TEXT PRIMARY KEY,
-     name TEXT NOT NULL,
-     role TEXT NOT NULL,
-     personality TEXT NOT NULL,
-     avatar TEXT NOT NULL,
-     model TEXT NOT NULL,
-     effort TEXT NOT NULL,
-     created_at INTEGER NOT NULL
-   )`,
-  `CREATE TABLE IF NOT EXISTS messages (
-     id TEXT PRIMARY KEY,
-     bot_id TEXT NOT NULL,
-     sender TEXT NOT NULL,
-     content TEXT NOT NULL,
-     note TEXT,
-     created_at INTEGER NOT NULL
-   )`,
-  `CREATE INDEX IF NOT EXISTS messages_by_bot ON messages (bot_id, created_at)`,
+// ---------- schema ----------
+
+// Each entry upgrades the database by one version. Never edit an entry that
+// has shipped; add a new one instead, so existing databases upgrade cleanly.
+const MIGRATIONS: string[][] = [
+  // 1: bots and one-to-one chats
+  [
+    `CREATE TABLE IF NOT EXISTS bots (
+       id TEXT PRIMARY KEY,
+       name TEXT NOT NULL,
+       role TEXT NOT NULL,
+       personality TEXT NOT NULL,
+       avatar TEXT NOT NULL,
+       model TEXT NOT NULL,
+       effort TEXT NOT NULL,
+       created_at INTEGER NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS messages (
+       id TEXT PRIMARY KEY,
+       bot_id TEXT NOT NULL,
+       sender TEXT NOT NULL,
+       content TEXT NOT NULL,
+       note TEXT,
+       created_at INTEGER NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS messages_by_bot ON messages (bot_id, created_at)`,
+  ],
+  // 2: several providers, group rooms, and messages that belong to a chat
+  [
+    `CREATE TABLE providers (
+       id TEXT PRIMARY KEY,
+       kind TEXT NOT NULL,
+       name TEXT NOT NULL,
+       base_url TEXT,
+       api_key TEXT NOT NULL,
+       created_at INTEGER NOT NULL
+     )`,
+    `ALTER TABLE bots ADD COLUMN provider_id TEXT`,
+    `ALTER TABLE messages RENAME COLUMN bot_id TO chat_id`,
+    `ALTER TABLE messages ADD COLUMN author_id TEXT`,
+    `UPDATE messages SET author_id = chat_id WHERE sender = 'bot'`,
+    `CREATE TABLE rooms (
+       id TEXT PRIMARY KEY,
+       name TEXT NOT NULL,
+       created_at INTEGER NOT NULL
+     )`,
+    `CREATE TABLE room_members (
+       room_id TEXT NOT NULL,
+       bot_id TEXT NOT NULL,
+       seat INTEGER NOT NULL,
+       PRIMARY KEY (room_id, bot_id)
+     )`,
+  ],
 ];
 
-// The tables are created on the first request each time the server starts, so
-// there is no separate migration step to run locally or after a deploy.
-let ready: Promise<unknown> | null = null;
+const KEY_SCHEMA = "schema_version";
+const KEY_OFFICE = "office_name";
+const KEY_LEGACY_API_KEY = "anthropic_api_key";
+const DEFAULT_OFFICE_NAME = "Agent Office";
 
-export function ensureSchema(db: D1Database): Promise<unknown> {
+async function getSetting(db: D1Database, key: string): Promise<string | null> {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first<{ value: string }>();
+  return row?.value ?? null;
+}
+
+function setSettingStatement(db: D1Database, key: string, value: string): D1PreparedStatement {
+  return db
+    .prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(key, value);
+}
+
+async function migrate(db: D1Database): Promise<void> {
+  await db.prepare("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
+
+  let version = Number((await getSetting(db, KEY_SCHEMA)) ?? 0);
+  if (version === 0) {
+    // Databases made before versions were recorded already hold the version 1 tables.
+    const bots = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'bots'").first();
+    if (bots) version = 1;
+  }
+
+  for (; version < MIGRATIONS.length; version++) {
+    // A batch is one transaction: an upgrade step either fully applies or not at all.
+    await db.batch([
+      ...MIGRATIONS[version].map((sql) => db.prepare(sql)),
+      setSettingStatement(db, KEY_SCHEMA, String(version + 1)),
+    ]);
+  }
+
+  // Milestone 1 kept a single Anthropic key in settings. Turn it into a
+  // provider and attach the existing bots to it.
+  const legacyKey = await getSetting(db, KEY_LEGACY_API_KEY);
+  if (legacyKey) {
+    const id = crypto.randomUUID();
+    await db.batch([
+      db
+        .prepare("INSERT INTO providers (id, kind, name, base_url, api_key, created_at) VALUES (?, 'anthropic', 'Claude', NULL, ?, ?)")
+        .bind(id, legacyKey, Date.now()),
+      db.prepare("UPDATE bots SET provider_id = ? WHERE provider_id IS NULL").bind(id),
+      db.prepare("DELETE FROM settings WHERE key = ?").bind(KEY_LEGACY_API_KEY),
+    ]);
+  }
+}
+
+let ready: Promise<void> | null = null;
+
+/** Bring the database up to date. Runs once each time the server starts. */
+export function ensureSchema(db: D1Database): Promise<void> {
   if (!ready) {
-    ready = db.batch(SCHEMA.map((sql) => db.prepare(sql))).catch((err) => {
+    ready = migrate(db).catch((err) => {
       ready = null;
       throw err;
     });
@@ -42,46 +130,112 @@ export function ensureSchema(db: D1Database): Promise<unknown> {
 
 // ---------- settings ----------
 
-const KEY_API = "anthropic_api_key";
-const KEY_OFFICE = "office_name";
-const DEFAULT_OFFICE_NAME = "Agent Office";
-
-async function getSetting(db: D1Database, key: string): Promise<string | null> {
-  const row = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first<{ value: string }>();
-  return row?.value ?? null;
+export async function saveOfficeName(db: D1Database, name: string): Promise<void> {
+  await setSettingStatement(db, KEY_OFFICE, name).run();
 }
 
-async function setSetting(db: D1Database, key: string, value: string): Promise<void> {
+export async function getSettings(db: D1Database): Promise<Settings> {
+  return { officeName: (await getSetting(db, KEY_OFFICE)) ?? DEFAULT_OFFICE_NAME };
+}
+
+// ---------- providers ----------
+
+interface ProviderRow {
+  id: string;
+  kind: string;
+  name: string;
+  base_url: string | null;
+  api_key: string;
+  created_at: number;
+}
+
+/** A provider including its key. Stays on the server. */
+export interface ProviderSecret {
+  id: string;
+  kind: ProviderKind;
+  name: string;
+  baseUrl: string | null;
+  apiKey: string;
+}
+
+function toProvider(row: ProviderRow): Provider {
+  return {
+    id: row.id,
+    kind: row.kind as ProviderKind,
+    name: row.name,
+    baseUrl: row.base_url,
+    keyHint: row.api_key.slice(-4),
+    createdAt: row.created_at,
+  };
+}
+
+export async function listProviders(db: D1Database): Promise<Provider[]> {
+  const { results } = await db.prepare("SELECT * FROM providers ORDER BY created_at ASC").all<ProviderRow>();
+  return results.map(toProvider);
+}
+
+export async function getProviderSecret(db: D1Database, id: string): Promise<ProviderSecret | null> {
+  const row = await db.prepare("SELECT * FROM providers WHERE id = ?").bind(id).first<ProviderRow>();
+  if (!row) return null;
+  return { id: row.id, kind: row.kind as ProviderKind, name: row.name, baseUrl: row.base_url, apiKey: row.api_key };
+}
+
+export async function createProvider(db: D1Database, input: Omit<ProviderSecret, "id">): Promise<Provider> {
+  const row: ProviderRow = {
+    id: crypto.randomUUID(),
+    kind: input.kind,
+    name: input.name,
+    base_url: input.baseUrl,
+    api_key: input.apiKey,
+    created_at: Date.now(),
+  };
   await db
-    .prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-    .bind(key, value)
+    .prepare("INSERT INTO providers (id, kind, name, base_url, api_key, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(row.id, row.kind, row.name, row.base_url, row.api_key, row.created_at)
+    .run();
+  return toProvider(row);
+}
+
+export async function updateProvider(db: D1Database, provider: ProviderSecret): Promise<void> {
+  await db
+    .prepare("UPDATE providers SET name = ?, base_url = ?, api_key = ? WHERE id = ?")
+    .bind(provider.name, provider.baseUrl, provider.apiKey, provider.id)
     .run();
 }
 
-export function getApiKey(db: D1Database): Promise<string | null> {
-  return getSetting(db, KEY_API);
+/** Remove a provider. Bots that used it fall back to demo mode. */
+export async function deleteProvider(db: D1Database, id: string): Promise<void> {
+  await db.batch([
+    db.prepare("UPDATE bots SET provider_id = NULL WHERE provider_id = ?").bind(id),
+    db.prepare("DELETE FROM providers WHERE id = ?").bind(id),
+  ]);
 }
 
-export function saveApiKey(db: D1Database, apiKey: string): Promise<void> {
-  return setSetting(db, KEY_API, apiKey);
+// ---------- latest-message previews ----------
+
+interface PreviewRow {
+  chat_id: string;
+  sender: string;
+  author_id: string | null;
+  content: string;
+  created_at: number;
 }
 
-export async function deleteApiKey(db: D1Database): Promise<void> {
-  await db.prepare("DELETE FROM settings WHERE key = ?").bind(KEY_API).run();
-}
-
-export function saveOfficeName(db: D1Database, name: string): Promise<void> {
-  return setSetting(db, KEY_OFFICE, name);
-}
-
-/** Settings as the client may see them. The API key itself never leaves the server. */
-export async function getSettings(db: D1Database): Promise<Settings> {
-  const [apiKey, officeName] = await Promise.all([getSetting(db, KEY_API), getSetting(db, KEY_OFFICE)]);
-  return {
-    officeName: officeName ?? DEFAULT_OFFICE_NAME,
-    hasKey: apiKey !== null,
-    keyHint: apiKey ? apiKey.slice(-4) : null,
-  };
+async function latestByChat(db: D1Database): Promise<Map<string, MessagePreview>> {
+  // SQLite returns the other columns from the row that holds MAX(created_at).
+  const { results } = await db
+    .prepare("SELECT chat_id, sender, author_id, content, MAX(created_at) AS created_at FROM messages GROUP BY chat_id")
+    .all<PreviewRow>();
+  const map = new Map<string, MessagePreview>();
+  for (const row of results) {
+    map.set(row.chat_id, {
+      content: row.content.slice(0, 160),
+      sender: row.sender === "user" ? "user" : "bot",
+      authorId: row.author_id,
+      createdAt: row.created_at,
+    });
+  }
+  return map;
 }
 
 // ---------- bots ----------
@@ -92,40 +246,25 @@ interface BotRow {
   role: string;
   personality: string;
   avatar: string;
+  provider_id: string | null;
   model: string;
   effort: string;
   created_at: number;
 }
 
-function toBot(row: BotRow, lastMessage: Bot["lastMessage"] = null): Bot {
+function toBot(row: BotRow, lastMessage: MessagePreview | null = null): Bot {
   return {
     id: row.id,
     name: row.name,
     role: row.role,
     personality: row.personality,
     avatar: JSON.parse(row.avatar) as AvatarConfig,
+    providerId: row.provider_id,
     model: row.model,
     effort: row.effort as Effort,
     createdAt: row.created_at,
     lastMessage,
   };
-}
-
-export async function listBots(db: D1Database): Promise<Bot[]> {
-  const [bots, latest] = await db.batch<Record<string, unknown>>([
-    db.prepare("SELECT * FROM bots ORDER BY created_at ASC"),
-    // SQLite returns the other columns from the row that holds MAX(created_at).
-    db.prepare("SELECT bot_id, sender, content, MAX(created_at) AS created_at FROM messages GROUP BY bot_id"),
-  ]);
-  const lastByBot = new Map<string, Bot["lastMessage"]>();
-  for (const row of latest.results as unknown as { bot_id: string; sender: string; content: string; created_at: number }[]) {
-    lastByBot.set(row.bot_id, {
-      content: row.content.slice(0, 160),
-      sender: row.sender === "user" ? "user" : "bot",
-      createdAt: row.created_at,
-    });
-  }
-  return (bots.results as unknown as BotRow[]).map((row) => toBot(row, lastByBot.get(row.id) ?? null));
 }
 
 export async function getBot(db: D1Database, id: string): Promise<Bot | null> {
@@ -140,39 +279,124 @@ export async function createBot(db: D1Database, input: BotInput): Promise<Bot> {
     role: input.role,
     personality: input.personality,
     avatar: JSON.stringify(input.avatar),
+    provider_id: input.providerId,
     model: input.model,
     effort: input.effort,
     created_at: Date.now(),
   };
   await db
     .prepare(
-      "INSERT INTO bots (id, name, role, personality, avatar, model, effort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO bots (id, name, role, personality, avatar, provider_id, model, effort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(row.id, row.name, row.role, row.personality, row.avatar, row.model, row.effort, row.created_at)
+    .bind(row.id, row.name, row.role, row.personality, row.avatar, row.provider_id, row.model, row.effort, row.created_at)
     .run();
   return toBot(row);
 }
 
 export async function updateBot(db: D1Database, id: string, input: BotInput): Promise<void> {
   await db
-    .prepare("UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, model = ?, effort = ? WHERE id = ?")
-    .bind(input.name, input.role, input.personality, JSON.stringify(input.avatar), input.model, input.effort, id)
+    .prepare(
+      "UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, provider_id = ?, model = ?, effort = ? WHERE id = ?",
+    )
+    .bind(input.name, input.role, input.personality, JSON.stringify(input.avatar), input.providerId, input.model, input.effort, id)
     .run();
 }
 
+/** Remove a bot, its one-to-one chat, and its seat in any room. Its room messages stay. */
 export async function deleteBot(db: D1Database, id: string): Promise<void> {
   await db.batch([
-    db.prepare("DELETE FROM messages WHERE bot_id = ?").bind(id),
+    db.prepare("DELETE FROM messages WHERE chat_id = ?").bind(id),
+    db.prepare("DELETE FROM room_members WHERE bot_id = ?").bind(id),
     db.prepare("DELETE FROM bots WHERE id = ?").bind(id),
   ]);
+}
+
+// ---------- rooms ----------
+
+interface RoomRow {
+  id: string;
+  name: string;
+  created_at: number;
+}
+
+interface MemberRow {
+  room_id: string;
+  bot_id: string;
+}
+
+async function setMembers(db: D1Database, roomId: string, memberIds: string[]): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM room_members WHERE room_id = ?").bind(roomId),
+    ...memberIds.map((botId, seat) =>
+      db.prepare("INSERT INTO room_members (room_id, bot_id, seat) VALUES (?, ?, ?)").bind(roomId, botId, seat),
+    ),
+  ]);
+}
+
+export async function getRoom(db: D1Database, id: string): Promise<Room | null> {
+  const row = await db.prepare("SELECT * FROM rooms WHERE id = ?").bind(id).first<RoomRow>();
+  if (!row) return null;
+  const { results } = await db
+    .prepare("SELECT room_id, bot_id FROM room_members WHERE room_id = ? ORDER BY seat ASC")
+    .bind(id)
+    .all<MemberRow>();
+  return { id: row.id, name: row.name, memberIds: results.map((m) => m.bot_id), createdAt: row.created_at, lastMessage: null };
+}
+
+export async function createRoom(db: D1Database, name: string, memberIds: string[]): Promise<Room> {
+  const room: Room = { id: crypto.randomUUID(), name, memberIds, createdAt: Date.now(), lastMessage: null };
+  await db.prepare("INSERT INTO rooms (id, name, created_at) VALUES (?, ?, ?)").bind(room.id, name, room.createdAt).run();
+  await setMembers(db, room.id, memberIds);
+  return room;
+}
+
+export async function updateRoom(db: D1Database, id: string, name: string, memberIds: string[]): Promise<void> {
+  await db.prepare("UPDATE rooms SET name = ? WHERE id = ?").bind(name, id).run();
+  await setMembers(db, id, memberIds);
+}
+
+export async function deleteRoom(db: D1Database, id: string): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM messages WHERE chat_id = ?").bind(id),
+    db.prepare("DELETE FROM room_members WHERE room_id = ?").bind(id),
+    db.prepare("DELETE FROM rooms WHERE id = ?").bind(id),
+  ]);
+}
+
+// ---------- everything the client needs on load ----------
+
+export async function loadOffice(db: D1Database): Promise<{ bots: Bot[]; rooms: Room[] }> {
+  const [botRows, roomRows, memberRows, latest] = await Promise.all([
+    db.prepare("SELECT * FROM bots ORDER BY created_at ASC").all<BotRow>(),
+    db.prepare("SELECT * FROM rooms ORDER BY created_at ASC").all<RoomRow>(),
+    db.prepare("SELECT room_id, bot_id FROM room_members ORDER BY seat ASC").all<MemberRow>(),
+    latestByChat(db),
+  ]);
+  const membersByRoom = new Map<string, string[]>();
+  for (const member of memberRows.results) {
+    const list = membersByRoom.get(member.room_id) ?? [];
+    list.push(member.bot_id);
+    membersByRoom.set(member.room_id, list);
+  }
+  return {
+    bots: botRows.results.map((row) => toBot(row, latest.get(row.id) ?? null)),
+    rooms: roomRows.results.map((row) => ({
+      id: row.id,
+      name: row.name,
+      memberIds: membersByRoom.get(row.id) ?? [],
+      createdAt: row.created_at,
+      lastMessage: latest.get(row.id) ?? null,
+    })),
+  };
 }
 
 // ---------- messages ----------
 
 interface MessageRow {
   id: string;
-  bot_id: string;
+  chat_id: string;
   sender: string;
+  author_id: string | null;
   content: string;
   note: string | null;
   created_at: number;
@@ -181,29 +405,30 @@ interface MessageRow {
 function toMessage(row: MessageRow): Message {
   return {
     id: row.id,
-    botId: row.bot_id,
+    chatId: row.chat_id,
     sender: row.sender === "user" ? "user" : "bot",
+    authorId: row.author_id,
     content: row.content,
     note: row.note as Message["note"],
     createdAt: row.created_at,
   };
 }
 
-export async function listMessages(db: D1Database, botId: string): Promise<Message[]> {
+export async function listMessages(db: D1Database, chatId: string): Promise<Message[]> {
   const { results } = await db
-    .prepare("SELECT * FROM messages WHERE bot_id = ? ORDER BY created_at ASC, rowid ASC")
-    .bind(botId)
+    .prepare("SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at ASC, rowid ASC")
+    .bind(chatId)
     .all<MessageRow>();
   return results.map(toMessage);
 }
 
 export async function insertMessage(db: D1Database, message: Message): Promise<void> {
   await db
-    .prepare("INSERT INTO messages (id, bot_id, sender, content, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(message.id, message.botId, message.sender, message.content, message.note, message.createdAt)
+    .prepare("INSERT INTO messages (id, chat_id, sender, author_id, content, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(message.id, message.chatId, message.sender, message.authorId, message.content, message.note, message.createdAt)
     .run();
 }
 
-export async function clearMessages(db: D1Database, botId: string): Promise<void> {
-  await db.prepare("DELETE FROM messages WHERE bot_id = ?").bind(botId).run();
+export async function clearMessages(db: D1Database, chatId: string): Promise<void> {
+  await db.prepare("DELETE FROM messages WHERE chat_id = ?").bind(chatId).run();
 }
