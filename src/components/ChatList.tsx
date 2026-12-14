@@ -1,5 +1,6 @@
 import type { Bot, MessagePreview, Room } from "../../shared/types";
 import { Avatar } from "../pixel/character";
+import { HR_BOT } from "../hr";
 import type { Turn } from "../store";
 import { PlusIcon, TeamIcon } from "./Icons";
 
@@ -31,6 +32,7 @@ export function ChatList({
   streaming,
   unread,
   selectedId,
+  hrBusy,
   onOpenChat,
   onHire,
   onNewRoom,
@@ -40,6 +42,8 @@ export function ChatList({
   streaming: Record<string, Turn | undefined>;
   unread: Record<string, boolean | undefined>;
   selectedId: string | null;
+  /** True while HR is writing in the hiring chat. */
+  hrBusy: boolean;
   onOpenChat: (chatId: string) => void;
   onHire: () => void;
   onNewRoom: () => void;
@@ -91,11 +95,26 @@ export function ChatList({
         </button>
       </header>
 
+      <button
+        type="button"
+        className={`chatlist-row chatlist-hr${selectedId === HR_BOT.id ? " is-selected" : ""}`}
+        onClick={onHire}
+      >
+        <Avatar config={HR_BOT.avatar} size={48} />
+        <span className="chatlist-text">
+          <span className="chatlist-top">
+            <strong>{HR_BOT.name}</strong>
+            <span className="chatlist-tag">HR</span>
+          </span>
+          <span className="chatlist-preview">{hrBusy ? <em>typing…</em> : "Tell me who you need, and I'll find them"}</span>
+        </span>
+      </button>
+
       {rows.length === 0 ? (
         <div className="chatlist-empty">
           <p>No teammates yet.</p>
           <button type="button" className="btn btn-primary" onClick={onHire}>
-            Hire your first teammate
+            Ask {HR_BOT.name} to hire your first
           </button>
         </div>
       ) : (

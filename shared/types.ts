@@ -107,9 +107,23 @@ export interface Bot {
   model: string;
   /** Thinking level. Only Claude models use it. */
   effort: Effort;
+  /** The profile HR wrote when hiring this bot. Null for a bot made with the form. */
+  resume: Resume | null;
   createdAt: number;
   /** Preview of the latest message in this bot's one-to-one chat, if any. */
   lastMessage: MessagePreview | null;
+}
+
+/** What a teammate brings to the job, as HR summed it up from the hiring chat. */
+export interface Resume {
+  /** One or two sentences on who this teammate is. */
+  summary: string;
+  /** What they can be asked to do. */
+  capabilities: string[];
+  /** The knowledge and craft they bring. */
+  skills: string[];
+  /** How they behave and communicate. */
+  qualities: string[];
 }
 
 export interface BotInput {
@@ -120,6 +134,7 @@ export interface BotInput {
   providerId: string | null;
   model: string;
   effort: Effort;
+  resume: Resume | null;
 }
 
 /** A group chat: the user plus several bots around one table. */
@@ -180,6 +195,57 @@ export type StreamEvent =
   | { type: "done" }
   | { type: "error"; message: string };
 
+// ---------- hiring through HR ----------
+
+/** The id the HR chat uses wherever a chat id is expected, such as the address bar. */
+export const HR_CHAT_ID = "hr";
+export const HR_NAME = "Harper";
+/** What HR says first. The client shows it, and HR is told that it said it. */
+export const HR_GREETING = `Hi, I'm ${HR_NAME} from HR. Tell me who you need on the team: what they should be able to do and what they should be like. I'll ask a few questions, write up a profile, and bring you a candidate.`;
+
+/** The teammate HR proposes at the end of a hiring chat. The user confirms before anyone is hired. */
+export interface Candidate {
+  name: string;
+  role: string;
+  /** The standing instructions the new teammate will work from. */
+  personality: string;
+  resume: Resume;
+}
+
+/** One side's message in the hiring chat, as sent to POST /api/hr/messages. */
+export interface HrTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface HrRequest {
+  /** The conversation so far, ending with the user's newest message. */
+  turns: HrTurn[];
+  providerId: string;
+  model: string;
+}
+
+/** One line of the streamed response to POST /api/hr/messages (newline-delimited JSON). */
+export type HrStreamEvent =
+  | { type: "delta"; text: string }
+  /** HR has written up a candidate. Sent after the reply's text. */
+  | { type: "candidate"; candidate: Candidate }
+  /** The reply is finished. `text` is all of it, without the candidate. */
+  | { type: "done"; text: string; note: Message["note"] }
+  | { type: "error"; message: string };
+
+/**
+ * How a candidate is written inside an HR message: as JSON between these
+ * tags. The server reads it out of HR's reply, and the client puts it back
+ * when sending the conversation, so HR can see what it proposed earlier.
+ */
+export const CANDIDATE_OPEN = "<candidate>";
+export const CANDIDATE_CLOSE = "</candidate>";
+
+export function candidateBlock(candidate: Candidate): string {
+  return `${CANDIDATE_OPEN}${JSON.stringify(candidate)}${CANDIDATE_CLOSE}`;
+}
+
 export const LIMITS = {
   name: 40,
   role: 60,
@@ -190,4 +256,8 @@ export const LIMITS = {
   roomMembers: 8,
   providerName: 40,
   model: 120,
+  resumeSummary: 600,
+  resumeItem: 200,
+  resumeItems: 8,
+  hrTurns: 80,
 };

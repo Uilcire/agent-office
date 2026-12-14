@@ -6,6 +6,8 @@ import {
   type AvatarConfig,
   type Bot,
   type BotInput,
+  type HrStreamEvent,
+  type HrTurn,
   type Message,
   type ProviderKind,
   type RoomInput,
@@ -23,6 +25,7 @@ import {
   roomTurns,
 } from "./conversation";
 import * as db from "./db";
+import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from "./hr";
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from "./llm";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -97,7 +100,29 @@ async function parseBotInput(database: D1Database, b: Record<string, unknown>): 
     providerId,
     model,
     effort: effort.id,
+    resume: parseResume(b.resume),
   };
+}
+
+function parseHrTurns(value: unknown): HrTurn[] {
+  if (!Array.isArray(value) || value.length === 0) throw new InputError("Tell HR who you are looking for.");
+  if (value.length > LIMITS.hrTurns) {
+    throw new InputError("This hiring chat has grown too long. Start over with HR and sum up what you need.");
+  }
+  const turns: HrTurn[] = [];
+  for (const entry of value) {
+    const raw = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+    if (raw.role !== "user" && raw.role !== "assistant") throw new InputError("The hiring chat could not be read.");
+    const content = text(raw.content, "Message", LIMITS.message, false);
+    if (content === "") continue;
+    // Providers want the two sides to alternate, so join neighbours from the same side.
+    const last = turns[turns.length - 1];
+    if (last && last.role === raw.role) last.content += `\n\n${content}`;
+    else turns.push({ role: raw.role, content });
+  }
+  if (turns[0]?.role === "assistant") turns.shift();
+  if (turns.length === 0 || turns[turns.length - 1].role !== "user") throw new InputError("Tell HR who you are looking for.");
+  return turns;
 }
 
 async function parseRoomInput(database: D1Database, b: Record<string, unknown>): Promise<RoomInput> {
@@ -388,6 +413,90 @@ app.post("/api/chats/:id/messages", async (c) => {
         });
 
       // Keep the server alive until the replies are saved, even if the client leaves.
+      c.executionCtx.waitUntil(work);
+    },
+    cancel() {
+      open = false;
+      abort.abort();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+    },
+  });
+});
+
+// ---------- hiring through HR ----------
+
+/**
+ * Send the hiring chat to HR and stream its next message back as
+ * newline-delimited JSON, one HrStreamEvent per line. The chat itself is kept
+ * by the client, so each request carries all of it. When HR's reply ends with
+ * a candidate, that arrives as its own event after the text. Nothing is saved
+ * and nobody is hired here: the client hires through POST /api/bots once the
+ * user confirms.
+ */
+app.post("/api/hr/messages", async (c) => {
+  const database = c.env.DB;
+  const body = await readBody(c.req.raw);
+  const turns = parseHrTurns(body.turns);
+  const provider = typeof body.providerId === "string" ? await db.getProviderSecret(database, body.providerId) : null;
+  if (!provider) throw new InputError("HR needs an AI provider to think with. Pick one for HR.");
+  const model = text(body.model, "Model", LIMITS.model);
+  const [office, settings] = await Promise.all([db.loadOffice(database), db.getSettings(database)]);
+
+  const abort = new AbortController();
+  const encoder = new TextEncoder();
+  let open = true;
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: HrStreamEvent) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        } catch {
+          open = false;
+        }
+      };
+
+      const work = (async () => {
+        try {
+          const result = await streamCompletion({
+            provider,
+            model,
+            effort: "medium",
+            system: hrSystemPrompt(settings.officeName, office.bots),
+            turns,
+            signal: abort.signal,
+            onText: hideCandidate((delta) => send({ type: "delta", text: delta })),
+          });
+          const reply = splitReply(result.text);
+          if (reply.candidate) send({ type: "candidate", candidate: reply.candidate });
+          const lost = reply.broken && result.note !== "stopped";
+          send({
+            type: "done",
+            text: lost ? `${reply.text}\n\n(The profile did not come through in one piece. Ask me to write it up again.)`.trim() : reply.text,
+            note: result.note,
+          });
+        } catch (err) {
+          console.error("HR reply failed:", err instanceof Error ? err.message : err);
+          send({ type: "error", message: describeError(err, provider.name) });
+        }
+      })().finally(() => {
+        if (open) {
+          open = false;
+          try {
+            controller.close();
+          } catch {
+            // The client already went away.
+          }
+        }
+      });
       c.executionCtx.waitUntil(work);
     },
     cancel() {

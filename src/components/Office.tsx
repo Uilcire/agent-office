@@ -14,6 +14,7 @@ import {
   WindowArt,
 } from "../pixel/props";
 import { Box, INK, PixelCanvas, Px } from "../pixel/sprite";
+import { HR_BOT } from "../hr";
 import { PlusIcon } from "./Icons";
 import { RoomScene } from "./RoomScene";
 
@@ -72,7 +73,7 @@ function Desk({
       type="button"
       className={`desk${selected ? " is-selected" : ""}`}
       onClick={onOpen}
-      aria-label={`Chat with ${bot.name}, ${bot.role}${typing ? ", typing" : unread ? ", new reply" : ""}`}
+      aria-label={`${bot === HR_BOT ? "Hire through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : unread ? ", new reply" : ""}`}
     >
       <DeskArt bot={bot} busy={typing} />
       {bubble && (
@@ -94,12 +95,12 @@ function EmptyDesk({ onHire, first }: { onHire: () => void; first: boolean }) {
       <DeskArt bot={null} busy={false} />
       {first && (
         <span className="desk-bubble desk-bubble-hint" aria-hidden="true">
-          This desk is free. Hire your first teammate!
+          This desk is free. Ask {HR_BOT.name} in HR to fill it!
         </span>
       )}
       <span className="desk-plate">
         <span className="desk-name">Hire</span>
-        <span className="desk-role">Add a teammate</span>
+        <span className="desk-role">Ask HR for a teammate</span>
       </span>
     </button>
   );
@@ -115,6 +116,7 @@ export function OfficeView({
   speaking,
   unread,
   selectedId,
+  hrBusy,
   onOpenChat,
   onHire,
   onNewRoom,
@@ -129,7 +131,10 @@ export function OfficeView({
   unread: Record<string, boolean | undefined>;
   /** The chat that is open beside the floor, if any: a bot id or a room id. */
   selectedId: string | null;
+  /** True while HR is writing in the hiring chat. */
+  hrBusy: boolean;
   onOpenChat: (chatId: string) => void;
+  /** Open the hiring chat with HR. */
   onHire: () => void;
   onNewRoom: () => void;
 }) {
@@ -184,6 +189,7 @@ export function OfficeView({
         </div>
 
         <div className="desk-grid">
+          <Desk bot={HR_BOT} typing={hrBusy} unread={false} selected={selectedId === HR_BOT.id} onOpen={onHire} />
           {bots.map((bot) => (
             <Desk
               key={bot.id}

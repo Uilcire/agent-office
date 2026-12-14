@@ -7,6 +7,7 @@ import type {
   MessagePreview,
   Provider,
   ProviderKind,
+  Resume,
   Room,
   Settings,
 } from "../shared/types";
@@ -64,6 +65,8 @@ const MIGRATIONS: string[][] = [
        PRIMARY KEY (room_id, bot_id)
      )`,
   ],
+  // 3: the resume HR writes when it hires a bot
+  [`ALTER TABLE bots ADD COLUMN resume TEXT`],
 ];
 
 const KEY_SCHEMA = "schema_version";
@@ -249,6 +252,7 @@ interface BotRow {
   provider_id: string | null;
   model: string;
   effort: string;
+  resume: string | null;
   created_at: number;
 }
 
@@ -262,6 +266,7 @@ function toBot(row: BotRow, lastMessage: MessagePreview | null = null): Bot {
     providerId: row.provider_id,
     model: row.model,
     effort: row.effort as Effort,
+    resume: row.resume ? (JSON.parse(row.resume) as Resume) : null,
     createdAt: row.created_at,
     lastMessage,
   };
@@ -282,13 +287,14 @@ export async function createBot(db: D1Database, input: BotInput): Promise<Bot> {
     provider_id: input.providerId,
     model: input.model,
     effort: input.effort,
+    resume: input.resume ? JSON.stringify(input.resume) : null,
     created_at: Date.now(),
   };
   await db
     .prepare(
-      "INSERT INTO bots (id, name, role, personality, avatar, provider_id, model, effort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO bots (id, name, role, personality, avatar, provider_id, model, effort, resume, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(row.id, row.name, row.role, row.personality, row.avatar, row.provider_id, row.model, row.effort, row.created_at)
+    .bind(row.id, row.name, row.role, row.personality, row.avatar, row.provider_id, row.model, row.effort, row.resume, row.created_at)
     .run();
   return toBot(row);
 }
@@ -296,9 +302,19 @@ export async function createBot(db: D1Database, input: BotInput): Promise<Bot> {
 export async function updateBot(db: D1Database, id: string, input: BotInput): Promise<void> {
   await db
     .prepare(
-      "UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, provider_id = ?, model = ?, effort = ? WHERE id = ?",
+      "UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, provider_id = ?, model = ?, effort = ?, resume = ? WHERE id = ?",
     )
-    .bind(input.name, input.role, input.personality, JSON.stringify(input.avatar), input.providerId, input.model, input.effort, id)
+    .bind(
+      input.name,
+      input.role,
+      input.personality,
+      JSON.stringify(input.avatar),
+      input.providerId,
+      input.model,
+      input.effort,
+      input.resume ? JSON.stringify(input.resume) : null,
+      id,
+    )
     .run();
 }
 

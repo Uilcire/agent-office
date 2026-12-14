@@ -18,6 +18,12 @@ Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open 
 
 A teammate with no provider answers with a canned demo line, so the office and the meeting rooms can be tried before adding a key.
 
+## How hiring works
+
+You hire by talking to Harper in HR, who has the first desk. Say who you need, answer a few questions, and Harper writes up a candidate: a name, a job title, a resume (what they can do, their skills, their qualities) and the brief they will work from. Ask for changes until it fits, then press Hire on the resume card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
+
+The hiring chat is kept in the browser, not on the server, and is cleared once you hire.
+
 ## How a meeting room works
 
 A room is a group chat. When you send a message, the teammates answer one after another in seat order, and each one sees what the ones before it said. Writing `@name` asks only that teammate. A teammate with nothing to add stays quiet. "Let them keep talking" runs one more round without a new message from you.
@@ -28,7 +34,7 @@ A room is a group chat. When you send a message, the teammates answer one after 
 | --- | --- |
 | `src/` | The web app (React): the office floor, chat, forms, settings |
 | `src/pixel/` | The pixel art: characters, furniture, and the helpers that draw them |
-| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`) |
+| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), the HR interviewer (`hr.ts`) |
 | `shared/types.ts` | Types and constants used by both sides |
 | `cloudflare.config.ts` | Server config: entry point, static assets, the database binding |
 | `.cloudflare/` | Local data and build output. Not in git. The local database, including saved API keys, is under `.cloudflare/state/` |
