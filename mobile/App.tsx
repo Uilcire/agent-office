@@ -1,0 +1,292 @@
+// The phone app: three tabs (Office, Chats, Settings), one open chat on top of
+// them, and sheets for hiring teammates and setting up rooms. It mirrors the
+// web app's src/App.tsx.
+
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Bot, BotInput, RoomInput } from '../shared/types';
+import { FeedbackProvider, useFeedback } from './src/feedback';
+import { BotForm } from './src/screens/BotForm';
+import { ChatListScreen } from './src/screens/ChatListScreen';
+import { ChatScreen, type OpenChat } from './src/screens/ChatScreen';
+import { OfficeScreen } from './src/screens/OfficeScreen';
+import { RoomForm } from './src/screens/RoomForm';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { useOffice } from './src/store';
+import { Button, confirm } from './src/ui/controls';
+import { ChatIcon, GearIcon, OfficeIcon, PencilIcon } from './src/ui/Icons';
+import { colors, LINE, ui } from './src/ui/theme';
+
+type Tab = 'office' | 'chats' | 'settings';
+
+type Dialog = { kind: 'hire' } | { kind: 'edit-bot'; id: string } | { kind: 'new-room' } | { kind: 'edit-room'; id: string } | null;
+
+const TABS: { tab: Tab; label: string; icon: typeof OfficeIcon }[] = [
+  { tab: 'office', label: 'Office', icon: OfficeIcon },
+  { tab: 'chats', label: 'Chats', icon: ChatIcon },
+  { tab: 'settings', label: 'Settings', icon: GearIcon },
+];
+
+function Main() {
+  const office = useOffice();
+  const insets = useSafeAreaInsets();
+  const { openFeedback } = useFeedback();
+  const [tab, setTab] = useState<Tab>('office');
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+
+  const { bots, rooms, setOpenChat } = office;
+
+  let open: OpenChat | null = null;
+  const openBot = chatId ? bots.find((bot) => bot.id === chatId) : undefined;
+  const openRoom = chatId && !openBot ? rooms.find((room) => room.id === chatId) : undefined;
+  if (openBot) {
+    open = { kind: 'dm', bot: openBot };
+  } else if (openRoom) {
+    const members = openRoom.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => bot !== undefined);
+    open = { kind: 'room', room: openRoom, members };
+  }
+  const openId = open ? chatId : null;
+
+  useEffect(() => {
+    setOpenChat(openId);
+  }, [openId, setOpenChat]);
+
+  if (office.status !== 'ready') {
+    return (
+      <View style={[ui.screen, styles.splash]}>
+        <OfficeIcon size={40} />
+        {office.status === 'loading' ? (
+          <Text style={ui.text}>Opening the office…</Text>
+        ) : (
+          <>
+            <Text style={[ui.text, { textAlign: 'center' }]}>{office.loadError}</Text>
+            <Button kind="primary" label="Try again" onPress={() => void office.reload()} />
+          </>
+        )}
+      </View>
+    );
+  }
+
+  const anyUnread = [...bots, ...rooms].some((chat) => office.unread[chat.id]);
+  const closeDialog = () => setDialog(null);
+  const dialogBot = dialog?.kind === 'edit-bot' ? bots.find((bot) => bot.id === dialog.id) : undefined;
+  const dialogRoom = dialog?.kind === 'edit-room' ? rooms.find((room) => room.id === dialog.id) : undefined;
+
+  const saveBot = async (input: BotInput) => {
+    if (dialog?.kind === 'edit-bot') {
+      await office.updateBot(dialog.id, input);
+    } else {
+      const bot = await office.hire(input);
+      setChatId(bot.id);
+    }
+    closeDialog();
+  };
+
+  const saveRoom = async (input: RoomInput) => {
+    if (dialog?.kind === 'edit-room') {
+      await office.updateRoom(dialog.id, input);
+    } else {
+      const room = await office.createRoom(input);
+      setChatId(room.id);
+    }
+    closeDialog();
+  };
+
+  const clearChat = () => {
+    if (!open || !openId) return;
+    const name = open.kind === 'dm' ? open.bot.name : open.room.name;
+    confirm(
+      'Clear this chat?',
+      open.kind === 'room'
+        ? `Every message in ${name} will be deleted. The room itself stays. This cannot be undone.`
+        : `Every message with ${name} will be deleted. ${name} stays in the office. This cannot be undone.`,
+      'Clear chat',
+      () => void office.clearChat(openId),
+    );
+  };
+
+  /** Per chat id, who is talking there right now. */
+  const speaking: Record<string, string | null | undefined> = {};
+  for (const [id, turn] of Object.entries(office.streaming)) if (turn) speaking[id] = turn.authorId;
+
+  const hire = () => setDialog({ kind: 'hire' });
+  const newRoom = () => setDialog({ kind: 'new-room' });
+
+  return (
+    <View style={ui.screen}>
+      <StatusBar style="dark" />
+      {open && openId ? (
+        <ChatScreen
+          chat={open}
+          bots={bots}
+          providers={office.providers}
+          entries={office.messages[openId]}
+          turn={office.streaming[openId]}
+          error={office.chatErrors[openId]}
+          onSend={(content) => office.send(openId, content)}
+          onStop={() => office.stop(openId)}
+          onClose={() => setChatId(null)}
+          onEdit={() => setDialog(open.kind === 'dm' ? { kind: 'edit-bot', id: openId } : { kind: 'edit-room', id: openId })}
+          onClear={clearChat}
+          onOpenSettings={() => {
+            setChatId(null);
+            setTab('settings');
+          }}
+        />
+      ) : (
+        <>
+          <View style={{ flex: 1 }}>
+            {tab === 'office' && (
+              <OfficeScreen
+                officeName={office.settings.officeName}
+                bots={bots}
+                rooms={rooms}
+                typingBots={office.typingBots}
+                speaking={speaking}
+                unread={office.unread}
+                onOpenChat={setChatId}
+                onHire={hire}
+                onNewRoom={newRoom}
+              />
+            )}
+            {tab === 'chats' && (
+              <ChatListScreen
+                bots={bots}
+                rooms={rooms}
+                streaming={office.streaming}
+                unread={office.unread}
+                onOpenChat={setChatId}
+                onHire={hire}
+                onNewRoom={newRoom}
+              />
+            )}
+            {tab === 'settings' && (
+              <SettingsScreen
+                settings={office.settings}
+                providers={office.providers}
+                bots={bots}
+                onAddProvider={office.addProvider}
+                onUpdateProvider={office.updateProvider}
+                onRemoveProvider={office.removeProvider}
+                onSaveOfficeName={office.saveOfficeName}
+              />
+            )}
+          </View>
+
+          <View style={[styles.tabbar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+            {TABS.map(({ tab: target, label, icon: IconFor }) => (
+              <Pressable key={target} style={styles.tab} onPress={() => setTab(target)} accessibilityRole="tab">
+                <View style={[styles.tabIcon, tab === target && styles.tabIconOn]}>
+                  <IconFor />
+                  {target === 'chats' && anyUnread && <View style={styles.tabDot} />}
+                </View>
+                <Text style={[styles.tabLabel, tab === target && styles.tabLabelOn]}>{label}</Text>
+              </Pressable>
+            ))}
+            {/* Sends a note and a screenshot of this screen to Claude as a GitHub issue. */}
+            <Pressable style={styles.tab} onPress={() => void openFeedback()} accessibilityRole="button">
+              <View style={styles.tabIcon}>
+                <PencilIcon />
+              </View>
+              <Text style={styles.tabLabel}>Feedback</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+
+      {(dialog?.kind === 'hire' || (dialog?.kind === 'edit-bot' && dialogBot)) && (
+        <BotForm
+          bot={dialogBot ?? null}
+          providers={office.providers}
+          onSave={saveBot}
+          onDelete={
+            dialogBot
+              ? () =>
+                  confirm(
+                    `Let ${dialogBot.name} go?`,
+                    `${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every room. This cannot be undone.`,
+                    'Let go',
+                    () => {
+                      closeDialog();
+                      setChatId((current) => (current === dialogBot.id ? null : current));
+                      void office.removeBot(dialogBot.id);
+                    },
+                  )
+              : undefined
+          }
+          onClose={closeDialog}
+          onOpenSettings={() => {
+            closeDialog();
+            setChatId(null);
+            setTab('settings');
+          }}
+        />
+      )}
+
+      {(dialog?.kind === 'new-room' || (dialog?.kind === 'edit-room' && dialogRoom)) && (
+        <RoomForm
+          room={dialogRoom ?? null}
+          bots={bots}
+          onSave={saveRoom}
+          onDelete={
+            dialogRoom
+              ? () =>
+                  confirm(
+                    `Delete ${dialogRoom.name}?`,
+                    'The room and every message in it will be deleted. The teammates stay in the office. This cannot be undone.',
+                    'Delete room',
+                    () => {
+                      closeDialog();
+                      setChatId((current) => (current === dialogRoom.id ? null : current));
+                      void office.removeRoom(dialogRoom.id);
+                    },
+                  )
+              : undefined
+          }
+          onClose={closeDialog}
+        />
+      )}
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <FeedbackProvider showButton={false}>
+        <Main />
+      </FeedbackProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  splash: { alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
+  tabbar: {
+    flexDirection: 'row',
+    paddingTop: 8,
+    backgroundColor: colors.card,
+    borderTopWidth: LINE,
+    borderTopColor: colors.ink,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabIcon: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 12 },
+  tabIconOn: { backgroundColor: colors.yellow },
+  tabLabel: { fontSize: 11.5, fontWeight: '700', color: colors.muted },
+  tabLabelOn: { color: colors.ink, fontWeight: '900' },
+  tabDot: {
+    position: 'absolute',
+    top: 2,
+    right: 10,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.coral,
+  },
+});

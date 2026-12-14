@@ -29,11 +29,18 @@ A room is a group chat. When you send a message, the teammates answer one after 
 | `src/` | The web app (React): the office floor, chat, forms, settings |
 | `src/pixel/` | The pixel art: characters, furniture, and the helpers that draw them |
 | `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`) |
-| `shared/types.ts` | Types and constants used by both sides |
+| `shared/types.ts` | Types and constants used by both sides, and by the phone app |
+| `mobile/` | The iPhone app for Expo Go: the same office, with the server's job done on the phone |
 | `cloudflare.config.ts` | Server config: entry point, static assets, the database binding |
 | `.cloudflare/` | Local data and build output. Not in git. The local database, including saved API keys, is under `.cloudflare/state/` |
 
 The server runs on the Cloudflare Workers runtime, locally through the Cloudflare Vite plugin. Bots, rooms, messages and settings are stored in a D1 (SQLite) database. API keys are kept on the server and are never sent back to the browser.
+
+## Phone app (Expo Go)
+
+`mobile/` is an iPhone version of the office that runs in the Expo Go app, with no server: teammates, chats and API keys are stored on the phone, and the phone calls the AI providers directly. Its data is separate from the web app's.
+
+To open it: install **Expo Go** from the App Store, sign in with the Expo account that owns the project, and open **Agent Office** under Projects (or scan the QR code in `mobile/README.md`). New versions are published from `mobile/` with `npm run publish -- "summary"`; see `mobile/CLAUDE.md`.
 
 ## Other commands
 
