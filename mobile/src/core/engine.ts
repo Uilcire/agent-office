@@ -1,0 +1,311 @@
+// The office "server", running on the phone. It offers the same calls as the
+// web app's src/api.ts, with the checks and chat logic of worker/index.ts, so
+// store.ts can stay close to the web version.
+
+import {
+  EFFORTS,
+  LIMITS,
+  type AppState,
+  type AvatarConfig,
+  type Bot,
+  type BotInput,
+  type Message,
+  type Provider,
+  type ProviderInput,
+  type ProviderKind,
+  type Room,
+  type RoomInput,
+  type Settings,
+  type StreamEvent,
+} from '../../../shared/types';
+import {
+  CONTINUE_NUDGE,
+  demoLine,
+  dmSystemPrompt,
+  dmTurns,
+  holdBackPass,
+  isPass,
+  pickResponders,
+  roomSystemPrompt,
+  roomTurns,
+} from './conversation';
+import * as db from './db';
+import { uuid } from './id';
+import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
+
+/** A failure with a message to show the user. */
+export class ApiError extends Error {}
+
+// ---------- input checking ----------
+
+function text(value: unknown, field: string, max: number, required = true): string {
+  if (typeof value !== 'string') {
+    if (!required && (value === undefined || value === null)) return '';
+    throw new ApiError(`${field} is missing.`);
+  }
+  const trimmed = value.trim();
+  if (required && trimmed === '') throw new ApiError(`${field} cannot be empty.`);
+  if (trimmed.length > max) throw new ApiError(`${field} is too long (limit ${max} characters).`);
+  return trimmed;
+}
+
+function avatarPart(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 100 ? value : 0;
+}
+
+async function checkBotInput(b: BotInput): Promise<BotInput> {
+  const effort = EFFORTS.find((e) => e.id === b.effort);
+  if (!effort) throw new ApiError('Pick one of the listed thinking levels.');
+  let providerId: string | null = null;
+  if (b.providerId) {
+    if (!(await db.getProviderSecret(b.providerId))) throw new ApiError('That AI provider no longer exists.');
+    providerId = b.providerId;
+  }
+  const avatar: AvatarConfig = {
+    skin: avatarPart(b.avatar?.skin),
+    hairStyle: avatarPart(b.avatar?.hairStyle),
+    hairColor: avatarPart(b.avatar?.hairColor),
+    shirt: avatarPart(b.avatar?.shirt),
+    accessory: avatarPart(b.avatar?.accessory),
+  };
+  return {
+    name: text(b.name, 'Name', LIMITS.name),
+    role: text(b.role, 'Job title', LIMITS.role),
+    personality: text(b.personality, 'Personality', LIMITS.personality, false),
+    avatar,
+    providerId,
+    model: text(b.model, 'Model', LIMITS.model, providerId !== null),
+    effort: effort.id,
+  };
+}
+
+async function checkRoomInput(b: RoomInput): Promise<RoomInput> {
+  const name = text(b.name, 'Room name', LIMITS.roomName);
+  const { bots } = await db.loadOffice();
+  const memberIds = [...new Set(b.memberIds)].filter((id) => bots.some((bot) => bot.id === id));
+  if (memberIds.length === 0) throw new ApiError('Pick at least one teammate for the room.');
+  if (memberIds.length > LIMITS.roomMembers) throw new ApiError(`A room seats at most ${LIMITS.roomMembers} teammates.`);
+  return { name, memberIds };
+}
+
+function checkBaseUrl(kind: ProviderKind, value: string | null): string | null {
+  if (kind === 'anthropic') return null;
+  const raw = text(value, 'API address', 300);
+  if (!/^https?:\/\/[^\s/]+/i.test(raw)) {
+    throw new ApiError('The API address must be a full web address, such as https://api.deepseek.com');
+  }
+  return raw.replace(/\/+$/, '');
+}
+
+/** Run a step, turning unexpected failures into a readable error. */
+async function guard<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    console.error('Office step failed:', err instanceof Error ? err.message : err);
+    throw new ApiError('The office hit an unexpected error. Try again.');
+  }
+}
+
+// ---------- the calls ----------
+
+export const api = {
+  state: () =>
+    guard<AppState>(async () => {
+      const [settings, providers, office] = [await db.getSettings(), await db.listProviders(), await db.loadOffice()];
+      return { settings, providers, ...office };
+    }),
+
+  saveOfficeName: (officeName: string) =>
+    guard<Settings>(async () => {
+      await db.saveOfficeName(text(officeName, 'Office name', LIMITS.officeName));
+      return db.getSettings();
+    }),
+
+  createProvider: (input: ProviderInput) =>
+    guard<Provider>(async () => {
+      const secret = {
+        kind: input.kind,
+        name: text(input.name, 'Name', LIMITS.providerName),
+        baseUrl: checkBaseUrl(input.kind, input.baseUrl),
+        apiKey: text(input.apiKey, 'API key', 400),
+      };
+      try {
+        await verifyProvider({ id: '', ...secret });
+      } catch (err) {
+        throw new ApiError(describeError(err, secret.name));
+      }
+      return db.createProvider(secret);
+    }),
+
+  updateProvider: (id: string, input: ProviderInput) =>
+    guard<Provider>(async () => {
+      const existing = await db.getProviderSecret(id);
+      if (!existing) throw new ApiError('That provider no longer exists.');
+      const newKey = text(input.apiKey, 'API key', 400, false);
+      const updated = {
+        ...existing,
+        name: text(input.name, 'Name', LIMITS.providerName),
+        baseUrl: checkBaseUrl(existing.kind, input.baseUrl),
+        apiKey: newKey || existing.apiKey,
+      };
+      try {
+        await verifyProvider(updated);
+      } catch (err) {
+        throw new ApiError(describeError(err, updated.name));
+      }
+      await db.updateProvider(updated);
+      const saved = (await db.listProviders()).find((p) => p.id === id);
+      if (!saved) throw new ApiError('That provider no longer exists.');
+      return saved;
+    }),
+
+  deleteProvider: (id: string) => guard(() => db.deleteProvider(id)),
+
+  providerModels: (id: string) =>
+    guard<{ models: string[] }>(async () => {
+      const provider = await db.getProviderSecret(id);
+      return { models: provider ? await listModels(provider) : [] };
+    }),
+
+  createBot: (input: BotInput) => guard<Bot>(async () => db.createBot(await checkBotInput(input))),
+
+  updateBot: (id: string, input: BotInput) =>
+    guard<Bot>(async () => {
+      const checked = await checkBotInput(input);
+      if (!(await db.getBot(id))) throw new ApiError('That teammate no longer exists.');
+      await db.updateBot(id, checked);
+      const saved = await db.getBot(id);
+      if (!saved) throw new ApiError('That teammate no longer exists.');
+      return saved;
+    }),
+
+  deleteBot: (id: string) => guard(() => db.deleteBot(id)),
+
+  createRoom: (input: RoomInput) =>
+    guard<Room>(async () => {
+      const checked = await checkRoomInput(input);
+      return db.createRoom(checked.name, checked.memberIds);
+    }),
+
+  updateRoom: (id: string, input: RoomInput) =>
+    guard<Room>(async () => {
+      if (!(await db.getRoom(id))) throw new ApiError('That room no longer exists.');
+      const checked = await checkRoomInput(input);
+      await db.updateRoom(id, checked.name, checked.memberIds);
+      const saved = await db.getRoom(id);
+      if (!saved) throw new ApiError('That room no longer exists.');
+      return saved;
+    }),
+
+  deleteRoom: (id: string) => guard(() => db.deleteRoom(id)),
+
+  messages: (chatId: string) => guard(() => db.listMessages(chatId)),
+  clearMessages: (chatId: string) => guard(() => db.clearMessages(chatId)),
+};
+
+/**
+ * Send a message to a chat (or, with `content` null, ask a room to keep
+ * talking) and report the replies as they stream in through `onEvent`, with
+ * the same events the web server streams. Rejects with an ApiError if the
+ * message cannot be sent at all. Aborting `signal` stops the current reply,
+ * keeps its text so far, and skips the teammates who had not spoken yet.
+ */
+export async function sendMessage(
+  chatId: string,
+  content: string | null,
+  signal: AbortSignal,
+  onEvent: (event: StreamEvent) => void,
+): Promise<void> {
+  const continuing = content === null;
+  const checked = continuing ? null : text(content, 'Message', LIMITS.message);
+
+  const { history, responders, room, members, botsById, officeName } = await guard(async () => {
+    const office = await db.loadOffice();
+    const settings = await db.getSettings();
+    const earlier = await db.listMessages(chatId);
+    const byId = new Map(office.bots.map((bot) => [bot.id, bot]));
+    const dmBot = byId.get(chatId) ?? null;
+    const foundRoom = dmBot ? null : (office.rooms.find((r) => r.id === chatId) ?? null);
+    if (!dmBot && !foundRoom) throw new ApiError('That chat no longer exists.');
+
+    const seated = foundRoom
+      ? foundRoom.memberIds.map((id) => byId.get(id)).filter((bot): bot is Bot => bot !== undefined)
+      : [];
+    let who: Bot[];
+    if (dmBot) {
+      if (continuing) throw new ApiError('Only a room can keep a discussion going.');
+      who = [dmBot];
+    } else {
+      if (seated.length === 0) throw new ApiError('This room has no teammates in it. Add some first.');
+      if (continuing && earlier.length === 0) throw new ApiError('There is nothing to discuss yet. Send a message first.');
+      who = checked === null ? seated : pickResponders(seated, checked);
+    }
+    return { history: earlier, responders: who, room: foundRoom, members: seated, botsById: byId, officeName: settings.officeName };
+  });
+
+  let userMessage: Message | null = null;
+  if (checked !== null) {
+    userMessage = { id: uuid(), chatId, sender: 'user', authorId: null, content: checked, note: null, createdAt: Date.now() };
+    await guard(() => db.insertMessage(userMessage!));
+    history.push(userMessage);
+  }
+
+  // From here on the message is saved, so problems are reported as events.
+  try {
+    onEvent({ type: 'start', userMessage });
+    for (const bot of responders) {
+      if (signal.aborted) break;
+      const messageId = uuid();
+      onEvent({ type: 'turn', authorId: bot.id, messageId });
+
+      const sendText = (delta: string) => onEvent({ type: 'delta', text: delta });
+      const onText = room ? holdBackPass(sendText) : sendText;
+      const provider = bot.providerId ? await db.getProviderSecret(bot.providerId) : null;
+
+      let result: ReplyResult;
+      try {
+        result = provider
+          ? await streamCompletion({
+              provider,
+              model: bot.model,
+              effort: bot.effort,
+              system: room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName),
+              turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
+              signal,
+              onText,
+            })
+          : await streamDemoReply({ line: demoLine(bot, room !== null), signal, onText });
+      } catch (err) {
+        console.warn('Reply failed:', err instanceof Error ? err.message : err);
+        onEvent({ type: 'turn-error', authorId: bot.id, message: describeError(err, provider?.name ?? 'The provider') });
+        continue;
+      }
+
+      if (room && isPass(result.text)) {
+        onEvent({ type: 'pass', authorId: bot.id });
+        continue;
+      }
+      // A reply stopped before any text arrived leaves nothing worth saving.
+      if (result.text === '' && result.note === 'stopped') break;
+
+      const message: Message = {
+        id: messageId,
+        chatId,
+        sender: 'bot',
+        authorId: bot.id,
+        content: result.text,
+        note: result.note,
+        createdAt: Date.now(),
+      };
+      await db.insertMessage(message);
+      history.push(message);
+      onEvent({ type: 'message', message });
+    }
+    onEvent({ type: 'done' });
+  } catch (err) {
+    console.error('Chat failed:', err instanceof Error ? err.message : err);
+    onEvent({ type: 'error', message: 'The office hit an unexpected error.' });
+  }
+}
