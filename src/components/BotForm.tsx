@@ -10,10 +10,12 @@ import {
   type BotInput,
   type Effort,
   type Provider,
+  type Resume,
 } from "../../shared/types";
 import { ApiError, api } from "../api";
 import { ACCESSORIES, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_TONES, randomAvatar } from "../avatar";
 import { Avatar } from "../pixel/character";
+import { ResumeSections } from "./HrPane";
 import { ChevronLeft, ChevronRight, DiceIcon } from "./Icons";
 import { Modal } from "./Modal";
 
@@ -149,6 +151,7 @@ export function BotForm({
     bot ? bot.model : providers[0]?.kind === "anthropic" ? DEFAULT_CLAUDE_MODEL : "",
   );
   const [effort, setEffort] = useState<Effort>(bot?.effort ?? "low");
+  const [resume, setResume] = useState<Resume | null>(bot?.resume ?? null);
   /** Model ids the chosen provider offers; null while they are being fetched. */
   const [offered, setOffered] = useState<string[] | null>([]);
   const [saving, setSaving] = useState(false);
@@ -203,6 +206,7 @@ export function BotForm({
         providerId: provider?.id ?? null,
         model: model.trim(),
         effort,
+        resume,
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save. Try again.");
@@ -307,6 +311,21 @@ export function BotForm({
             onChange={(event) => setPersonality(event.target.value)}
           />
         </label>
+
+        {resume && (
+          <div className="field">
+            <span className="field-label">Resume from HR</span>
+            <div className="resume resume-inline">
+              <ResumeSections resume={resume} />
+            </div>
+            <p className="field-hint">
+              {name.trim() || "This teammate"} works from this as well as the instructions above.{" "}
+              <button type="button" className="link-btn" onClick={() => setResume(null)}>
+                Remove the resume
+              </button>
+            </p>
+          </div>
+        )}
 
         <div className="field-pair">
           <label className="field">
