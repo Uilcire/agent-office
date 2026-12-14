@@ -32,12 +32,19 @@ export function roomSystemPrompt(bot: Bot, room: Room, members: Bot[], officeNam
     others.length === 0
       ? "No other teammates are in the room; it is just you and the user."
       : `The other teammates in the room are: ${others.map((m) => `${m.name} (${m.role})`).join(", ")}.`;
+  const example = others[0]?.name ?? "Name";
   return [
     identity(bot, officeName),
-    `You are in a group meeting in the room "${room.name}" with the user. ${roster} Everyone takes turns speaking, and you are being asked for your turn now.`,
-    `How the transcript is written: a message from someone else starts with their name in square brackets, such as "[User]: ..." for the user or "[${others[0]?.name ?? "Name"}]: ..." for a teammate. Your own earlier messages appear with no prefix.`,
-    `Write only your own message, as ${bot.name}, with no name prefix, and never write lines for anyone else. Speak the way people do in a meeting: usually a few sentences. Respond to what the others actually said: build on it, disagree with it, or move the work forward, and bring the angle your job gives you. Do not repeat a point that has already been made. If you have nothing useful to add right now, reply with exactly ${PASS} and nothing else.`,
-  ].join("\n\n");
+    `You are in a group meeting in the room "${room.name}" with the user. ${roster} The meeting runs like a real one: whoever has the most to contribute to what was just said speaks next, and not everyone needs to speak. You have been given the floor now.`,
+    `How the transcript is written: a message from someone else starts with their name in square brackets, such as "[User]: ..." for the user or "[${example}]: ..." for a teammate. Your own earlier messages appear with no prefix.`,
+    `Write only your own message, as ${bot.name}, with no name prefix, and never write lines for anyone else. Speak the way people do in a meeting: usually a few sentences. Respond to what the others actually said: build on it, disagree with it, or move the work forward, and bring the angle your job gives you. Do not repeat a point that has already been made.`,
+    others.length > 0
+      ? `If a teammate should weigh in, mention them with @ and their name, for example "@${example}, can you check that?", and they will speak next.`
+      : "",
+    `If you have nothing useful to add right now, reply with exactly ${PASS} and nothing else. Nobody sees it, and staying quiet is better than repeating others.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** Join neighbouring turns from the same side, since some providers require strict alternation. */
@@ -94,23 +101,171 @@ export function roomTurns(history: Message[], self: Bot, botsById: Map<string, B
 
 export const CONTINUE_NUDGE = `(The user asked the team to keep the discussion going without them. Respond to your teammates' latest points: build on them, challenge them, or move the work forward. If you have nothing useful to add, reply with exactly ${PASS}.)`;
 
-/**
- * Who answers a message in a room. Naming teammates with @ (for example
- * "@Mira what do you think?") asks only them, in the order they are named.
- * Otherwise everyone answers, in seat order.
- */
-export function pickResponders(members: Bot[], content: string): Bot[] {
+/** Teammates named with @ in a text (for example "@Mira what do you think?"), in the order they are named. */
+export function mentionedIn(members: Bot[], content: string): Bot[] {
   const lower = content.toLowerCase();
-  const mentioned = members
+  return members
     .map((bot) => ({ bot, at: lower.indexOf(`@${bot.name.toLowerCase()}`) }))
     .filter((entry) => entry.at !== -1)
     .sort((a, b) => a.at - b.at)
     .map((entry) => entry.bot);
-  return mentioned.length > 0 ? mentioned : members;
 }
 
+// ---------- who speaks next in a room ----------
+
+/**
+ * Asks someone (in practice, a quick model call) who should speak next among
+ * `candidates`. Resolves with that teammate, null when the discussion should
+ * end, or undefined when no answer could be had.
+ */
+export type AskFloor = (candidates: Bot[], mustPick: boolean) => Promise<Bot | null | undefined>;
+
+/** The fast, cheap Claude model that picks who speaks next, when the room has a Claude provider. */
+export const FLOOR_CLAUDE_MODEL = "claude-haiku-5-5";
+
+/** The most turns teammates take in a room before the user gets the floor back. */
+export function turnLimit(memberCount: number): number {
+  return Math.min(12, Math.max(4, memberCount * 2));
+}
+
+/**
+ * Runs the floor in a meeting, like a real one: the most relevant teammate
+ * speaks first, then whoever is most relevant to what was just said, and so
+ * on, until nobody has anything to add. Not everyone has to speak.
+ *
+ * - Teammates the user names with @ speak first, in the order named.
+ * - A teammate named with @ by another teammate speaks next.
+ * - Otherwise `ask` picks the next speaker, or ends the discussion. Nobody
+ *   speaks twice in a row, and a teammate who passed is not asked again
+ *   unless someone names them.
+ * - Without `ask` (demo mode), or if it fails, teammates go in seat order,
+ *   each at most once. In demo mode, naming people with @ asks only them.
+ */
+export class Floor {
+  private readonly queue: Bot[] = [];
+  private readonly passed = new Set<string>();
+  private readonly hadTurn = new Set<string>();
+  private lastSpeaker: string | null = null;
+  private turns = 0;
+  /** True until a teammate has actually said something, so the user always gets an answer. */
+  private mustPick = true;
+
+  private readonly members: Bot[];
+  private readonly ask: AskFloor | null;
+  /** In demo mode, a user who names people with @ hears from only them. */
+  private readonly onlyNamed: boolean;
+
+  constructor(members: Bot[], userText: string | null, ask: AskFloor | null) {
+    this.members = members;
+    this.ask = ask;
+    if (userText !== null) this.queue.push(...mentionedIn(members, userText));
+    this.onlyNamed = ask === null && this.queue.length > 0;
+  }
+
+  /** The next teammate to speak, or null when the discussion is over. */
+  async next(): Promise<Bot | null> {
+    if (this.turns >= turnLimit(this.members.length)) return null;
+    const named = this.queue.shift();
+    if (named) return named;
+    if (this.onlyNamed) return null;
+
+    const candidates = this.members.filter((bot) => bot.id !== this.lastSpeaker && !this.passed.has(bot.id));
+    if (candidates.length === 0) return null;
+    const inSeatOrder = candidates.find((bot) => !this.hadTurn.has(bot.id)) ?? null;
+    if (!this.ask) return inSeatOrder;
+    if (candidates.length === 1 && this.mustPick) return candidates[0];
+
+    const pick = await this.ask(candidates, this.mustPick);
+    if (pick === undefined) return inSeatOrder;
+    if (pick === null) return this.mustPick ? (inSeatOrder ?? candidates[0]) : null;
+    return pick;
+  }
+
+  /** Record a turn: `text` is what the teammate said, or null if it passed or failed. */
+  record(bot: Bot, text: string | null): void {
+    this.turns += 1;
+    this.hadTurn.add(bot.id);
+    if (text === null) {
+      this.passed.add(bot.id);
+      return;
+    }
+    this.lastSpeaker = bot.id;
+    this.mustPick = false;
+    this.passed.clear();
+    for (const named of mentionedIn(this.members, text)) {
+      if (named.id !== bot.id && !this.queue.some((queued) => queued.id === named.id)) this.queue.push(named);
+    }
+  }
+}
+
+function clip(text: string, max: number): string {
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
+}
+
+/** Standing instructions for the quick call that decides who speaks next. */
+export function floorSystemPrompt(members: Bot[], officeName: string): string {
+  const team = members
+    .map((bot) => {
+      const about = clip(bot.personality, 300);
+      return `- ${bot.name} (${bot.role})${about ? `: ${about.replace(/\s+/g, " ")}` : ""}`;
+    })
+    .join("\n");
+  return [
+    `You chair a meeting at "${officeName}", a small virtual office where one person (the user) works with AI teammates. You never speak in the meeting. Your only job is to decide who talks next, the way it goes in a good real meeting: the teammate whose job and knowledge make them most relevant to what was just said speaks next, people with nothing to add stay quiet, and the meeting stops once the user's latest message has been properly answered and nobody has something important left to add.`,
+    `The teammates:\n${team}`,
+    `If the user named people with @, they wanted those people's view: add someone else only for an important gap. Do not pick someone just so that everyone gets a turn.`,
+    `Reply with exactly one name from the list you are given, or NONE to end the discussion. Write nothing else.`,
+  ].join("\n\n");
+}
+
+/** What the floor call is shown: the recent transcript and who may speak now. */
+export function floorTurns(
+  history: Message[],
+  botsById: Map<string, Bot>,
+  candidates: Bot[],
+  opts: { mustPick: boolean; continuing: boolean },
+): ChatTurn[] {
+  const lines = history
+    .filter((m) => m.content.trim() !== "")
+    .slice(-40)
+    .map((m) => {
+      const name = m.sender === "user" ? "User" : (m.authorId && botsById.get(m.authorId)?.name) || "Former teammate";
+      return `[${name}]: ${clip(m.content, 1500)}`;
+    });
+  const situation = opts.continuing
+    ? "The user asked the team to keep the discussion going without them."
+    : opts.mustPick
+      ? "Nobody has answered the user's latest message yet."
+      : "";
+  const ask = opts.mustPick
+    ? `Who should speak next? Pick one of: ${candidates.map((b) => b.name).join(", ")}.`
+    : `Who should speak next? Pick one of: ${candidates.map((b) => b.name).join(", ")}. Or reply NONE if the discussion has reached a natural stopping point.`;
+  return [
+    {
+      role: "user",
+      content: [`The meeting so far:\n\n${lines.join("\n\n")}`, situation, ask].filter(Boolean).join("\n\n"),
+    },
+  ];
+}
+
+/** Read the floor call's answer: a teammate, null for NONE, or undefined if it named nobody it may pick. */
+export function parseFloorPick(text: string, candidates: Bot[]): Bot | null | undefined {
+  const lower = text.trim().toLowerCase();
+  let best: { bot: Bot; at: number } | null = null;
+  for (const bot of candidates) {
+    const at = lower.indexOf(bot.name.toLowerCase());
+    if (at !== -1 && (!best || at < best.at || (at === best.at && bot.name.length > best.bot.name.length))) best = { bot, at };
+  }
+  if (best) return best.bot;
+  if (/\bnone\b/.test(lower)) return null;
+  return undefined;
+}
+
+/** True for a room reply that says nothing: "[pass]", or no text at all. */
 export function isPass(text: string): boolean {
-  return /^\[pass\]\.?$/i.test(text.trim());
+  const trimmed = text.trim();
+  return trimmed === "" || /^\[pass\]\.?$/i.test(trimmed);
 }
 
 /**

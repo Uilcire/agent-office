@@ -1,6 +1,6 @@
 # Agent Office
 
-A little pixel-art office where each desk is an AI teammate with its own name, job, personality and pixel portrait. Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and answer in turn.
+A little pixel-art office where each desk is an AI teammate with its own name, job, personality and pixel portrait. Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and talk it through.
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
@@ -20,7 +20,12 @@ A teammate with no provider answers with a canned demo line, so the office and t
 
 ## How a meeting room works
 
-A room is a group chat. When you send a message, the teammates answer one after another in seat order, and each one sees what the ones before it said. Writing `@name` asks only that teammate. A teammate with nothing to add stays quiet. "Let them keep talking" runs one more round without a new message from you.
+A room is a group chat that runs like a real meeting. Everyone sees the whole conversation. When you send a message, the most relevant teammate answers first, then whoever is most relevant to what was just said, and so on until nobody has more to add. Not everyone has to speak.
+
+- A quick, cheap model call picks each next speaker (Claude Haiku when the room has a Claude provider, otherwise the first seated teammate's own model). Without any provider, teammates go in seat order.
+- Writing `@name` gives that teammate the floor first. A teammate can bring in another the same way, by writing `@name` in their reply.
+- A teammate with nothing to add replies `[pass]` (or nothing), and the chat hides it.
+- A round stops after at most twice as many turns as there are teammates (between 4 and 12). "Let them keep talking" starts another one without a new message from you.
 
 ## Dictation
 

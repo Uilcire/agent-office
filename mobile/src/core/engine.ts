@@ -20,14 +20,19 @@ import {
 } from '../../../shared/types';
 import {
   CONTINUE_NUDGE,
+  FLOOR_CLAUDE_MODEL,
+  Floor,
   demoLine,
   dmSystemPrompt,
   dmTurns,
+  floorSystemPrompt,
+  floorTurns,
   holdBackPass,
   isPass,
-  pickResponders,
+  parseFloorPick,
   roomSystemPrompt,
   roomTurns,
+  type AskFloor,
 } from './conversation';
 import * as db from './db';
 import { uuid } from './id';
@@ -221,7 +226,7 @@ export async function sendMessage(
   const continuing = content === null;
   const checked = continuing ? null : text(content, 'Message', LIMITS.message);
 
-  const { history, responders, room, members, botsById, officeName } = await guard(async () => {
+  const { history, dmBot, room, members, botsById, officeName } = await guard(async () => {
     const office = await db.loadOffice();
     const settings = await db.getSettings();
     const earlier = await db.listMessages(chatId);
@@ -233,16 +238,13 @@ export async function sendMessage(
     const seated = foundRoom
       ? foundRoom.memberIds.map((id) => byId.get(id)).filter((bot): bot is Bot => bot !== undefined)
       : [];
-    let who: Bot[];
     if (dmBot) {
       if (continuing) throw new ApiError('Only a room can keep a discussion going.');
-      who = [dmBot];
     } else {
       if (seated.length === 0) throw new ApiError('This room has no teammates in it. Add some first.');
       if (continuing && earlier.length === 0) throw new ApiError('There is nothing to discuss yet. Send a message first.');
-      who = checked === null ? seated : pickResponders(seated, checked);
     }
-    return { history: earlier, responders: who, room: foundRoom, members: seated, botsById: byId, officeName: settings.officeName };
+    return { history: earlier, dmBot, room: foundRoom, members: seated, botsById: byId, officeName: settings.officeName };
   });
 
   let userMessage: Message | null = null;
@@ -255,8 +257,23 @@ export async function sendMessage(
   // From here on the message is saved, so problems are reported as events.
   try {
     onEvent({ type: 'start', userMessage });
-    for (const bot of responders) {
-      if (signal.aborted) break;
+
+    // In a one-to-one chat the bot answers once. In a room the floor decides
+    // who speaks, one after another, until nobody has more to add.
+    const floor = room
+      ? new Floor(members, checked, await floorAsker(members, history, botsById, officeName, continuing, signal))
+      : null;
+    let dmPending = dmBot;
+    const nextSpeaker = async (): Promise<Bot | null> => {
+      if (!floor) {
+        const bot = dmPending;
+        dmPending = null;
+        return bot;
+      }
+      return floor.next();
+    };
+
+    for (let bot = await nextSpeaker(); bot && !signal.aborted; bot = await nextSpeaker()) {
       const messageId = uuid();
       onEvent({ type: 'turn', authorId: bot.id, messageId });
 
@@ -280,15 +297,17 @@ export async function sendMessage(
       } catch (err) {
         console.warn('Reply failed:', err instanceof Error ? err.message : err);
         onEvent({ type: 'turn-error', authorId: bot.id, message: describeError(err, provider?.name ?? 'The provider') });
+        floor?.record(bot, null);
         continue;
       }
 
-      if (room && isPass(result.text)) {
-        onEvent({ type: 'pass', authorId: bot.id });
-        continue;
-      }
       // A reply stopped before any text arrived leaves nothing worth saving.
       if (result.text === '' && result.note === 'stopped') break;
+      if (room && isPass(result.text)) {
+        onEvent({ type: 'pass', authorId: bot.id });
+        floor?.record(bot, null);
+        continue;
+      }
 
       const message: Message = {
         id: messageId,
@@ -301,6 +320,7 @@ export async function sendMessage(
       };
       await db.insertMessage(message);
       history.push(message);
+      floor?.record(bot, message.content);
       onEvent({ type: 'message', message });
     }
     onEvent({ type: 'done' });
@@ -308,4 +328,41 @@ export async function sendMessage(
     console.error('Chat failed:', err instanceof Error ? err.message : err);
     onEvent({ type: 'error', message: 'The office hit an unexpected error.' });
   }
+}
+
+/**
+ * The quick model call that picks who speaks next in a room. It runs on the
+ * provider of the first seated teammate who has one: on Claude it uses a fast,
+ * cheap model and falls back to that teammate's own model; elsewhere it uses
+ * that teammate's model. Null when nobody in the room has a provider (demo
+ * mode), in which case teammates go in seat order.
+ */
+async function floorAsker(
+  members: Bot[],
+  history: Message[],
+  botsById: Map<string, Bot>,
+  officeName: string,
+  continuing: boolean,
+  signal: AbortSignal,
+): Promise<AskFloor | null> {
+  const chair = members.find((bot) => bot.providerId !== null);
+  const provider = chair?.providerId ? await db.getProviderSecret(chair.providerId) : null;
+  if (!chair || !provider) return null;
+  const models = provider.kind === 'anthropic' && chair.model !== FLOOR_CLAUDE_MODEL ? [FLOOR_CLAUDE_MODEL, chair.model] : [chair.model];
+  const system = floorSystemPrompt(members, officeName);
+
+  return async (candidates, mustPick) => {
+    const turns = floorTurns(history, botsById, candidates, { mustPick, continuing });
+    for (const model of models) {
+      if (signal.aborted) return null;
+      try {
+        const result = await streamCompletion({ provider, model, effort: 'low', system, turns, signal, onText: () => {} });
+        if (signal.aborted) return null;
+        return parseFloorPick(result.text, candidates);
+      } catch (err) {
+        console.warn(`Picking the next speaker with ${model} failed:`, err instanceof Error ? err.message : err);
+      }
+    }
+    return undefined;
+  };
 }

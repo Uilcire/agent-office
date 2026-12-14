@@ -365,7 +365,7 @@ export function ChatScreen({
             <Text style={ui.h2}>{isRoom ? 'The room is ready' : `Say hi to ${title}`}</Text>
             <Text style={[ui.muted, { textAlign: 'center' }]}>
               {isRoom
-                ? 'Everyone answers in turn and hears what the others said. Write @name, or tap someone at the table, to ask just one teammate.'
+                ? 'Whoever is most relevant answers first, and the others join in only if they have something to add. Write @name, or tap someone at the table, to ask someone directly.'
                 : chat.bot.role}
             </Text>
             {members.length > 0 && (

@@ -265,7 +265,7 @@ export function ChatPane({
             <h2>{isRoom ? "The room is ready" : `Say hi to ${title}`}</h2>
             <p>
               {isRoom
-                ? "Everyone answers in turn and hears what the others said. Write @name to ask just one teammate."
+                ? "Whoever is most relevant answers first, and the others join in only if they have something to add. Write @name to ask someone directly."
                 : chat.bot.role}
             </p>
             {members.length > 0 && (

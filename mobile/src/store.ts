@@ -27,7 +27,7 @@ function preview(message: Message): MessagePreview {
   };
 }
 
-/** A line in a chat that is not a message, such as "Vex had nothing to add". Not saved. */
+/** A line in a chat that is not a message, such as "Nobody had anything to add". Not saved. */
 export interface Notice {
   id: string;
   notice: string;
@@ -238,6 +238,8 @@ export function useOffice(): Office {
       setChatErrors((all) => ({ ...all, [chatId]: undefined }));
 
       let reached = false;
+      // Whether anyone in a room said something (or failed to), so a round where everyone passed is not silent.
+      let heard = false;
       // The reply that is being written right now, if any.
       let turn: { authorId: string; messageId: string; text: string } | null = null;
 
@@ -286,22 +288,20 @@ export function useOffice(): Office {
               break;
             case "message":
               turn = null;
+              heard = true;
               append(chatId, event.message);
               touch(chatId, event.message);
               setTurn(BETWEEN_TURNS);
               if (openChat.current !== chatId) setUnread((all) => ({ ...all, [chatId]: true }));
               break;
             case "pass":
+              // A teammate with nothing to add stays quiet; nothing is shown.
               turn = null;
-              append(chatId, {
-                id: `notice-${event.authorId}-${Date.now()}`,
-                notice: `${nameOf(event.authorId)} had nothing to add.`,
-                tone: "info",
-              });
               setTurn(BETWEEN_TURNS);
               break;
             case "turn-error":
               turn = null;
+              heard = true;
               if (inRoom) {
                 append(chatId, {
                   id: `notice-${event.authorId}-${Date.now()}`,
@@ -318,6 +318,9 @@ export function useOffice(): Office {
               setChatErrors((all) => ({ ...all, [chatId]: event.message }));
               break;
             case "done":
+              if (inRoom && !heard) {
+                append(chatId, { id: `notice-quiet-${Date.now()}`, notice: "Nobody had anything to add.", tone: "info" });
+              }
               break;
           }
         });

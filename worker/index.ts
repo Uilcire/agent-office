@@ -13,17 +13,30 @@ import {
 } from "../shared/types";
 import {
   CONTINUE_NUDGE,
+  FLOOR_CLAUDE_MODEL,
+  Floor,
   demoLine,
   dmSystemPrompt,
   dmTurns,
+  floorSystemPrompt,
+  floorTurns,
   holdBackPass,
   isPass,
-  pickResponders,
+  parseFloorPick,
   roomSystemPrompt,
   roomTurns,
+  type AskFloor,
 } from "./conversation";
 import * as db from "./db";
-import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from "./llm";
+import {
+  describeError,
+  listModels,
+  streamCompletion,
+  streamDemoReply,
+  verifyProvider,
+  type ChatTurn,
+  type ReplyResult,
+} from "./llm";
 import { NO_DICTATION_PROVIDER, pickDictationProvider } from "../shared/speech";
 import { transcribe } from "./speech";
 
@@ -314,14 +327,11 @@ app.post("/api/chats/:id/messages", async (c) => {
   if (!dmBot && !room) return c.json({ error: "That chat no longer exists." }, 404);
 
   const members = room ? room.memberIds.map((id) => botsById.get(id)).filter((bot): bot is Bot => bot !== undefined) : [];
-  let responders: Bot[];
   if (dmBot) {
     if (continuing) throw new InputError("Only a room can keep a discussion going.");
-    responders = [dmBot];
   } else {
     if (members.length === 0) throw new InputError("This room has no teammates in it. Add some first.");
     if (continuing && earlier.length === 0) throw new InputError("There is nothing to discuss yet. Send a message first.");
-    responders = content === null ? members : pickResponders(members, content);
   }
 
   let userMessage: Message | null = null;
@@ -349,8 +359,22 @@ app.post("/api/chats/:id/messages", async (c) => {
       const work = (async () => {
         send({ type: "start", userMessage });
 
-        for (const bot of responders) {
-          if (abort.signal.aborted) break;
+        // In a one-to-one chat the bot answers once. In a room the floor
+        // decides who speaks, one after another, until nobody has more to add.
+        const floor = room
+          ? new Floor(members, content, await floorAsker(database, members, history, botsById, settings.officeName, continuing, abort.signal))
+          : null;
+        let dmPending = dmBot;
+        const nextSpeaker = async (): Promise<Bot | null> => {
+          if (!floor) {
+            const bot = dmPending;
+            dmPending = null;
+            return bot;
+          }
+          return floor.next();
+        };
+
+        for (let bot = await nextSpeaker(); bot && !abort.signal.aborted; bot = await nextSpeaker()) {
           const messageId = crypto.randomUUID();
           send({ type: "turn", authorId: bot.id, messageId });
 
@@ -376,15 +400,17 @@ app.post("/api/chats/:id/messages", async (c) => {
           } catch (err) {
             console.error("Reply failed:", err instanceof Error ? err.message : err);
             send({ type: "turn-error", authorId: bot.id, message: describeError(err, provider?.name ?? "The provider") });
+            floor?.record(bot, null);
             continue;
           }
 
-          if (room && isPass(result.text)) {
-            send({ type: "pass", authorId: bot.id });
-            continue;
-          }
           // A reply stopped before any text arrived leaves nothing worth saving.
           if (result.text === "" && result.note === "stopped") break;
+          if (room && isPass(result.text)) {
+            send({ type: "pass", authorId: bot.id });
+            floor?.record(bot, null);
+            continue;
+          }
 
           const message: Message = {
             id: messageId,
@@ -397,6 +423,7 @@ app.post("/api/chats/:id/messages", async (c) => {
           };
           await db.insertMessage(database, message);
           history.push(message);
+          floor?.record(bot, message.content);
           send({ type: "message", message });
         }
 
@@ -434,6 +461,44 @@ app.post("/api/chats/:id/messages", async (c) => {
     },
   });
 });
+
+/**
+ * The quick model call that picks who speaks next in a room. It runs on the
+ * provider of the first seated teammate who has one: on Claude it uses a fast,
+ * cheap model and falls back to that teammate's own model; elsewhere it uses
+ * that teammate's model. Null when nobody in the room has a provider (demo
+ * mode), in which case teammates go in seat order.
+ */
+async function floorAsker(
+  database: D1Database,
+  members: Bot[],
+  history: Message[],
+  botsById: Map<string, Bot>,
+  officeName: string,
+  continuing: boolean,
+  signal: AbortSignal,
+): Promise<AskFloor | null> {
+  const chair = members.find((bot) => bot.providerId !== null);
+  const provider = chair?.providerId ? await db.getProviderSecret(database, chair.providerId) : null;
+  if (!chair || !provider) return null;
+  const models = provider.kind === "anthropic" && chair.model !== FLOOR_CLAUDE_MODEL ? [FLOOR_CLAUDE_MODEL, chair.model] : [chair.model];
+  const system = floorSystemPrompt(members, officeName);
+
+  return async (candidates, mustPick) => {
+    const turns: ChatTurn[] = floorTurns(history, botsById, candidates, { mustPick, continuing });
+    for (const model of models) {
+      if (signal.aborted) return null;
+      try {
+        const result = await streamCompletion({ provider, model, effort: "low", system, turns, signal, onText: () => {} });
+        if (signal.aborted) return null;
+        return parseFloorPick(result.text, candidates);
+      } catch (err) {
+        console.error(`Picking the next speaker with ${model} failed:`, err instanceof Error ? err.message : err);
+      }
+    }
+    return undefined;
+  };
+}
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
