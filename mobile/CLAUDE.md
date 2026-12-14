@@ -11,6 +11,7 @@ The web app (`../src`, `../worker`) needs a server. The phone app does not: the 
 | `worker/db.ts` (D1) | `src/core/db.ts` (expo-sqlite) | Same tables. API keys go to the keychain (expo-secure-store), not the database. |
 | `worker/llm.ts` (Anthropic SDK) | `src/core/llm.ts` (`expo/fetch`, streaming) | Calls providers straight from the phone. |
 | `worker/index.ts` + `src/api.ts` | `src/core/engine.ts` | Same checks, same stream events. |
+| `worker/speech.ts` + `src/components/DictationButton.tsx` | `src/core/speech.ts` + `src/ui/DictationButton.tsx` | Dictation. Speech backends are listed in `../shared/speech.ts`. The phone records WAV with expo-audio (iOS only). |
 | `worker/conversation.ts`, `src/avatar.ts` | `src/core/conversation.ts`, `src/core/avatar.ts` | Copies. Keep them in step. |
 | `src/store.ts` | `src/store.ts` | Same hook, imports the engine. |
 | `src/pixel/*`, `src/components/*` | `src/pixel/*`, `src/ui/*`, `src/screens/*` | Same drawings in react-native-svg; screens rebuilt with React Native views. |

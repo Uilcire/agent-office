@@ -22,6 +22,10 @@ A teammate with no provider answers with a canned demo line, so the office and t
 
 A room is a group chat. When you send a message, the teammates answer one after another in seat order, and each one sees what the ones before it said. Writing `@name` asks only that teammate. A teammate with nothing to add stays quiet. "Let them keep talking" runs one more round without a new message from you.
 
+## Dictation
+
+The microphone next to the chat input turns speech into text. Tap it, talk, tap again, and the words land in the message box for you to edit and send. It uses the key of a saved DeepSeek provider with DeepSeek's speech-to-text API (up to two minutes per recording; the language is detected automatically). Other speech APIs can be added in `shared/speech.ts`.
+
 ## Where things live
 
 | Path | What it is |
@@ -30,6 +34,7 @@ A room is a group chat. When you send a message, the teammates answer one after 
 | `src/pixel/` | The pixel art: characters, furniture, and the helpers that draw them |
 | `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`) |
 | `shared/types.ts` | Types and constants used by both sides, and by the phone app |
+| `shared/speech.ts` | Dictation: which speech-to-text APIs exist and which saved provider each one uses |
 | `mobile/` | The iPhone app for Expo Go: the same office, with the server's job done on the phone |
 | `cloudflare.config.ts` | Server config: entry point, static assets, the database binding |
 | `.cloudflare/` | Local data and build output. Not in git. The local database, including saved API keys, is under `.cloudflare/state/` |
