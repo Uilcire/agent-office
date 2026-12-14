@@ -24,6 +24,8 @@ import {
 } from "./conversation";
 import * as db from "./db";
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from "./llm";
+import { NO_DICTATION_PROVIDER, pickDictationProvider } from "../shared/speech";
+import { transcribe } from "./speech";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -242,6 +244,34 @@ app.put("/api/rooms/:id", async (c) => {
 app.delete("/api/rooms/:id", async (c) => {
   await db.deleteRoom(c.env.DB, c.req.param("id"));
   return c.json({ ok: true });
+});
+
+// ---------- dictation ----------
+
+/**
+ * Turn a recording into text. The body is multipart with the audio in
+ * "audio" (16-bit PCM WAV, which every speech backend accepts). Uses the first
+ * saved provider that can do speech to text.
+ */
+app.post("/api/transcribe", async (c) => {
+  const picked = pickDictationProvider(await db.listProviders(c.env.DB));
+  if (!picked) return c.json({ error: NO_DICTATION_PROVIDER }, 400);
+  const provider = await db.getProviderSecret(c.env.DB, picked.provider.id);
+  if (!provider) return c.json({ error: NO_DICTATION_PROVIDER }, 400);
+
+  let audio: unknown;
+  try {
+    audio = (await c.req.raw.formData()).get("audio");
+  } catch {
+    throw new InputError("The recording did not arrive. Try again.");
+  }
+  if (!(audio instanceof Blob)) throw new InputError("The recording did not arrive. Try again.");
+  try {
+    const text = await transcribe(picked.backend, provider, audio, "dictation.wav");
+    return c.json({ text });
+  } catch (err) {
+    return c.json({ error: describeError(err, provider.name) }, 502);
+  }
 });
 
 // ---------- chats ----------

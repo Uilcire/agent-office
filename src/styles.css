@@ -1115,6 +1115,77 @@ code {
   opacity: 0.7;
 }
 
+.mic-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  padding: 0;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.mic-btn.is-recording {
+  background: var(--coral);
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+.mic-btn.is-working {
+  opacity: 0.6;
+}
+
+.mic-btn:disabled {
+  cursor: default;
+}
+
+.mic-time {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 122, 89, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 122, 89, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-btn.is-recording {
+    animation: none;
+  }
+}
+
+.composer-note {
+  margin: 0;
+  padding: 6px 14px 0;
+  background: var(--card);
+  border-top: var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.composer-note.is-error {
+  color: var(--red);
+}
+
+.composer-note + .composer {
+  border-top: none;
+}
+
 .send-btn.is-stop {
   background: var(--ink);
   color: var(--card);

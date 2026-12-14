@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
 import { Avatar } from "../pixel/character";
 import { isNotice, type ChatEntry, type Turn } from "../store";
+import { DictationButton } from "./DictationButton";
 import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon, SendIcon, StopIcon } from "./Icons";
 import { RoomScene } from "./RoomScene";
 
@@ -121,6 +122,7 @@ export function ChatPane({
   onOpenSettings: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [dictationNote, setDictationNote] = useState<{ text: string; error: boolean } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -145,6 +147,7 @@ export function ChatPane({
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
     setDraft("");
+    setDictationNote(null);
     stickToBottom.current = true;
   }, [chatId]);
 
@@ -181,6 +184,11 @@ export function ChatPane({
 
   const mention = (bot: Bot) => {
     setDraft((current) => `${current}${current === "" || current.endsWith(" ") ? "" : " "}@${bot.name} `);
+    input.current?.focus();
+  };
+
+  const addDictation = (text: string) => {
+    setDraft((current) => (current.trim() === "" ? text : `${current.replace(/\s+$/, "")} ${text}`));
     input.current?.focus();
   };
 
@@ -311,6 +319,12 @@ export function ChatPane({
         </div>
       )}
 
+      {dictationNote && (
+        <p className={`composer-note${dictationNote.error ? " is-error" : ""}`} role={dictationNote.error ? "alert" : "status"}>
+          {dictationNote.text}
+        </p>
+      )}
+
       <form
         className="composer"
         onSubmit={(event) => {
@@ -327,6 +341,7 @@ export function ChatPane({
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        <DictationButton key={chatId} providers={providers} onText={addDictation} onNote={setDictationNote} />
         {busy ? (
           <button type="button" className="send-btn is-stop" onClick={onStop} aria-label="Stop the replies">
             <StopIcon />
