@@ -7,6 +7,7 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   PanResponder,
   Platform,
   Pressable,
@@ -24,7 +25,7 @@ import { useFeedback, useFeedbackScreen } from '../feedback';
 import { Avatar } from '../pixel/character';
 import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
-import { BackIcon, BroomIcon, PencilIcon, PlayIcon, SendIcon, StopIcon } from '../ui/Icons';
+import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon, SendIcon, StopIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
 import { DictationButton, type DictationNote } from '../ui/DictationButton';
 import { ROOM_SCENE_WIDTH, RoomScene } from '../ui/RoomScene';
@@ -46,6 +47,9 @@ const ROOM_STARTERS = [
 
 /** How close to the left edge, in points, a swipe has to start to count as "go back". */
 const EDGE_WIDTH = 32;
+
+/** Whether the picture of the meeting room is wanted, remembered from room to room while the app is open. */
+let roomSceneWanted = true;
 
 /** The chat that is open: one teammate, or a room with its members in seat order. */
 export type OpenChat = { kind: 'dm'; bot: Bot } | { kind: 'room'; room: Room; members: Bot[] };
@@ -127,6 +131,39 @@ export function ChatScreen({
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stickToBottom = useRef(true);
 
+  // Whether the on-screen keyboard is up. While it is, space is short, so the
+  // room picture and the demo banner make way for the messages.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const keyboardOpenRef = useRef(false);
+  keyboardOpenRef.current = keyboardOpen;
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      setKeyboardOpen(false);
+      setScenePeek(false);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+
+  // The room picture: shown or hidden with the bar under it. It hides itself
+  // while typing, unless it is asked for with the bar during that time.
+  const [sceneWanted, setSceneWanted] = useState(roomSceneWanted);
+  const [scenePeek, setScenePeek] = useState(false);
+  const sceneShown = keyboardOpen ? scenePeek : sceneWanted;
+  const toggleScene = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (keyboardOpen) {
+      setScenePeek(!scenePeek);
+    } else {
+      roomSceneWanted = !sceneWanted;
+      setSceneWanted(roomSceneWanted);
+    }
+  };
+
   // The chat slides in from the right, and slides back out when it is closed
   // with the back arrow or by swiping right from the left edge of the screen,
   // like the standard iOS back gesture.
@@ -159,8 +196,12 @@ export function ChatScreen({
         // Taps and vertical scrolling pass through. Only a sideways drag that
         // starts at the left edge is taken over, even from the message list.
         // (moveX - dx is where the finger went down; x0 is not set until the gesture is taken.)
-        onMoveShouldSetPanResponderCapture: (_event, g) =>
-          !leaving.current && g.moveX - g.dx <= EDGE_WIDTH && g.dx > 8 && g.dx > Math.abs(g.dy) * 1.5,
+        onMoveShouldSetPanResponderCapture: (_event, g) => {
+          // A downward swipe anywhere on the chat puts the keyboard away. The
+          // touch is not taken over, so the message list still scrolls with it.
+          if (keyboardOpenRef.current && g.dy > 24 && g.dy > Math.abs(g.dx) * 1.5) Keyboard.dismiss();
+          return !leaving.current && g.moveX - g.dx <= EDGE_WIDTH && g.dx > 8 && g.dx > Math.abs(g.dy) * 1.5;
+        },
         onPanResponderGrant: () => Keyboard.dismiss(),
         onPanResponderMove: (_event, g) => slide.setValue(Math.max(0, g.dx)),
         onPanResponderRelease: (_event, g) => {
@@ -224,8 +265,9 @@ export function ChatScreen({
   const hasMessages = entries?.some((entry) => !isNotice(entry)) ?? false;
   const empty = entries !== undefined && entries.length === 0 && !busy;
   const placeholder = isRoom ? 'Message the room, or @name' : `Message ${title}`;
-  // The table scene, in whole points per pixel, as wide as the screen allows.
-  const sceneScale = Math.max(2, Math.min(4, Math.floor(width / ROOM_SCENE_WIDTH)));
+  // The table scene, in whole points per pixel. It stays narrower than a phone
+  // screen so that it leaves most of the height to the messages.
+  const sceneScale = Math.max(2, Math.min(3, Math.floor(width / ROOM_SCENE_WIDTH)));
 
   return (
     <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
@@ -254,19 +296,39 @@ export function ChatScreen({
         </Pressable>
       </View>
 
-      {isRoom && (
+      {isRoom && sceneShown && (
         <View style={styles.stage}>
-          <RoomScene
-            name={chat.room.name}
-            members={members}
-            speakingId={turn?.authorId ?? null}
-            onPick={mention}
-            scale={sceneScale}
-          />
+          {/* The room's wall and skirting board carry on to the screen edges, beside the picture. */}
+          <View style={styles.stageWall} pointerEvents="none">
+            <View style={{ height: 26 * sceneScale, backgroundColor: '#efe2c6' }} />
+            <View style={{ height: 4 * sceneScale, backgroundColor: '#b8733e', borderColor: colors.ink, borderTopWidth: sceneScale, borderBottomWidth: sceneScale }} />
+          </View>
+          <View>
+            <RoomScene
+              name={chat.room.name}
+              members={members}
+              speakingId={turn?.authorId ?? null}
+              onPick={mention}
+              scale={sceneScale}
+            />
+          </View>
         </View>
       )}
+      {isRoom && (
+        <Pressable
+          style={styles.stageBar}
+          onPress={toggleScene}
+          accessibilityRole="button"
+          accessibilityLabel={sceneShown ? 'Hide the room picture' : 'Show the room picture'}
+        >
+          <View style={{ transform: [{ rotate: sceneShown ? '-90deg' : '90deg' }] }}>
+            <ChevronRight size={14} color={colors.muted} />
+          </View>
+          <Text style={styles.stageBarText}>{sceneShown ? 'Hide the room' : 'Show the room'}</Text>
+        </Pressable>
+      )}
 
-      {demoCount > 0 && (
+      {demoCount > 0 && !keyboardOpen && (
         <Pressable style={styles.banner} onPress={onOpenSettings}>
           <Text style={styles.bannerText}>
             {isRoom
@@ -424,6 +486,18 @@ const styles = StyleSheet.create({
   },
   feedbackText: { color: colors.white, fontSize: 12, fontWeight: '700' },
   stage: { alignItems: 'center', backgroundColor: '#a9bfd6', borderBottomWidth: LINE, borderBottomColor: colors.ink },
+  stageWall: { position: 'absolute', top: 0, left: 0, right: 0 },
+  stageBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    backgroundColor: colors.sand,
+    borderBottomWidth: LINE,
+    borderBottomColor: colors.ink,
+  },
+  stageBarText: { fontSize: 12.5, fontWeight: '800', color: colors.muted },
   banner: { backgroundColor: colors.yellow, paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.ink },
   bannerText: { fontSize: 13, fontWeight: '700', color: colors.ink },
   scroll: { padding: 14, gap: 12, flexGrow: 1 },
