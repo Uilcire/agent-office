@@ -33,7 +33,7 @@ const TABS: { tab: Tab; label: string; icon: typeof OfficeIcon }[] = [
 function Main() {
   const office = useOffice();
   const insets = useSafeAreaInsets();
-  const { openFeedback } = useFeedback();
+  const { openFeedback, setScreen } = useFeedback();
   const [tab, setTab] = useState<Tab>('office');
   const [chatId, setChatId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -54,6 +54,12 @@ function Main() {
   useEffect(() => {
     setOpenChat(openId);
   }, [openId, setOpenChat]);
+
+  // A tab stays mounted under an open chat, so tell Feedback which screen is
+  // showing again when the chat closes.
+  useEffect(() => {
+    if (!openId) setScreen(TABS.find((entry) => entry.tab === tab)?.label ?? '');
+  }, [openId, tab, setScreen]);
 
   if (office.status !== 'ready') {
     return (
@@ -119,7 +125,8 @@ function Main() {
   return (
     <View style={ui.screen}>
       <StatusBar style="dark" />
-      {open && openId ? (
+      {/* The open chat covers the tabs, which stay underneath so they show as it slides away. */}
+      {open && openId && (
         <ChatScreen
           chat={open}
           bots={bots}
@@ -137,7 +144,8 @@ function Main() {
             setTab('settings');
           }}
         />
-      ) : (
+      )}
+      <View style={{ flex: 1 }} accessibilityElementsHidden={openId !== null} importantForAccessibility={openId ? 'no-hide-descendants' : 'auto'}>
         <>
           <View style={{ flex: 1 }}>
             {tab === 'office' && (
@@ -196,7 +204,7 @@ function Main() {
             </Pressable>
           </View>
         </>
-      )}
+      </View>
 
       {(dialog?.kind === 'hire' || (dialog?.kind === 'edit-bot' && dialogBot)) && (
         <BotForm
