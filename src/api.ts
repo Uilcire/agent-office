@@ -54,6 +54,21 @@ export const api = {
   updateRoom: (id: string, input: RoomInput) => request<Room>("PUT", `/api/rooms/${id}`, input),
   deleteRoom: (id: string) => request<{ ok: true }>("DELETE", `/api/rooms/${id}`),
 
+  /** Turn a WAV recording into text with the saved provider that does speech to text. */
+  transcribe: async (audio: Blob): Promise<string> => {
+    const form = new FormData();
+    form.append("audio", audio, "dictation.wav");
+    let response: Response;
+    try {
+      response = await fetch("/api/transcribe", { method: "POST", body: form });
+    } catch {
+      throw new ApiError("Could not reach the office server. Check that it is running.");
+    }
+    const data = (await response.json().catch(() => null)) as { text?: string; error?: string } | null;
+    if (!response.ok) throw new ApiError(data?.error ?? `The office server returned an error (${response.status}).`);
+    return data?.text ?? "";
+  },
+
   messages: (chatId: string) => request<Message[]>("GET", `/api/chats/${chatId}/messages`),
   clearMessages: (chatId: string) => request<{ ok: true }>("DELETE", `/api/chats/${chatId}/messages`),
 };
