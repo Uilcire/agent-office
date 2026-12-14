@@ -23,12 +23,22 @@ The phone's data (teammates, chats, keys) lives only on the phone and is separat
 ## Phone-first loop
 
 1. Edit, then `npm run typecheck`. Commit and push.
-2. `EXPO_NO_TELEMETRY=1 npm run publish -- "one-line summary"`. It refuses uncommitted changes, bakes the commit SHA into the bundle, and prints `expoGoLink` (this exact update) and `latestLink` (always the newest update on the `main` channel).
+2. `EXPO_NO_TELEMETRY=1 npm run publish -- "one-line summary"`. It refuses uncommitted changes, unpushed commits, and a branch that lacks another branch's phone changes (see "One channel, one app" below). It bakes the commit SHA into the bundle, and prints `expoGoLink` (this exact update) and `latestLink` (always the newest update on the `main` channel).
 3. Reply to Eric with the one-line summary. He keeps `latestLink` in Expo Go's Recents, so tell him to close and reopen the app; send `expoGoLink` only when he needs that exact version.
 4. Feedback arrives as GitHub issues labeled `feedback` on `Uilcire/agent-office`: `npm run feedback` lists them, `npm run feedback -- <n>` shows one and saves its screenshot to `/tmp/feedback-<n>.jpg` (open it with the Read tool).
 5. After the fix is published, `npm run feedback -- close <n> <sha>`.
 
 The EAS project is `@uilcires-team/agent-office`. Publishing needs `EXPO_TOKEN` and network access to expo.dev, api.expo.dev and u.expo.dev.
+
+## One channel, one app
+
+Every publish replaces the whole app on the single `main` channel that Eric opens. It does not add to what is there. So a publish from a branch that lacks another branch's changes makes those changes vanish from his phone. This happened on 2026-12-14: publishing the edge swipe removed the dictation mic that another branch had just published.
+
+- **Before publishing, your branch must contain every change to `mobile/` on every other branch on GitHub**, open pull requests and `main` included. Merge them in (`git fetch origin <branch> && git merge FETCH_HEAD`), run `npm run typecheck`, push, then publish.
+- `npm run publish` enforces this with `scripts/check-branches.mjs`, which also requires your commits to be pushed so other branches can pick them up. `npm run check-branches` runs the check alone.
+- Always publish with `npm run publish`. Never call `scripts/publish.mjs` or `eas update` directly, and never weaken or skip the check to get a publish out.
+- If the check names a branch you can't merge (conflicts you can't resolve safely, or work that is not ready for Eric to see), stop and tell Eric instead of publishing. `PUBLISH_IGNORE_BRANCHES` is only for a branch Eric has said is abandoned.
+- After publishing, tell Eric which features the published version contains if more than one branch went into it.
 
 ## Rules
 
@@ -36,6 +46,6 @@ The EAS project is `@uilcires-team/agent-office`. Publishing needs `EXPO_TOKEN` 
 - Install with `npx expo install <pkg>`.
 - Expo changes between SDK releases. Check the installed package's types in `node_modules` before using an Expo or React Native API from memory.
 - The Feedback entry points are the tab bar's Feedback button and the one in the chat header (`<FeedbackProvider showButton={false}>` hides the floating one, which would cover the composer). Call `useFeedbackScreen('<Screen name>')` in every screen.
-- Don't change `src/feedback/` or `scripts/` unless asked; they come from `Uilcire/phone-dev-template` and are shared across projects.
+- Don't change `src/feedback/`, `scripts/publish.mjs`, `scripts/feedback.mjs` or `scripts/lib.mjs` unless asked; they come from `Uilcire/phone-dev-template` and are shared across projects. `scripts/check-branches.mjs` is this repo's own.
 - Navigation is plain state in `App.tsx` (tab + open chat). Keep it that way unless the app grows enough to need Expo Router.
 - To look at a screen without a phone: copy `mobile/` and `shared/` to a scratch folder, `npx expo install react-dom react-native-web` there, add `wasm` to Metro's `assetExts` and COOP/COEP headers (expo-sqlite's web build needs both), then `npx expo start --web` and take screenshots with Playwright. Don't commit those changes.

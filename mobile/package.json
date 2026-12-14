@@ -27,7 +27,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "publish": "node scripts/publish.mjs",
+    "publish": "node scripts/check-branches.mjs && node scripts/publish.mjs",
+    "check-branches": "node scripts/check-branches.mjs",
     "feedback": "node scripts/feedback.mjs",
     "typecheck": "tsc --noEmit"
   },
