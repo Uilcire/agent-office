@@ -27,6 +27,23 @@ import { describeError, listModels, streamCompletion, streamDemoReply, verifyPro
 
 const app = new Hono<{ Bindings: Env }>();
 
+/** True only under `npm run dev`; Vite sets it to false in the deployed build. */
+const IS_LOCAL_DEV = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV === true;
+
+// Once deployed, the office holds API keys, so only people Cloudflare Access
+// has signed in may use it. Access adds `ctx.access` to every request it lets
+// through; a request without it means Access is not turned on for this
+// Worker yet, so refuse rather than serve the office to anyone.
+app.use("/api/*", async (c, next) => {
+  if (!IS_LOCAL_DEV && !c.executionCtx.access) {
+    return c.json(
+      { error: "This office is locked until Cloudflare Access is turned on for it. See the README, under Deploy." },
+      403,
+    );
+  }
+  await next();
+});
+
 app.use("/api/*", async (c, next) => {
   await db.ensureSchema(c.env.DB);
   await next();
