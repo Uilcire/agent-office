@@ -1,9 +1,13 @@
 // One open chat: a teammate, or a room with its conference table on top.
 // Ported from the web app's src/components/ChatPane.tsx.
 
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
+  Animated,
+  Easing,
+  Keyboard,
   KeyboardAvoidingView,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -39,6 +43,9 @@ const ROOM_STARTERS = [
   'What should we work on today?',
   'Debate: is a hot dog a sandwich?',
 ];
+
+/** How close to the left edge, in points, a swipe has to start to count as "go back". */
+const EDGE_WIDTH = 32;
 
 /** The chat that is open: one teammate, or a room with its members in seat order. */
 export type OpenChat = { kind: 'dm'; bot: Bot } | { kind: 'room'; room: Room; members: Bot[] };
@@ -120,6 +127,53 @@ export function ChatScreen({
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stickToBottom = useRef(true);
 
+  // The chat slides in from the right, and slides back out when it is closed
+  // with the back arrow or by swiping right from the left edge of the screen,
+  // like the standard iOS back gesture.
+  const slide = useRef(new Animated.Value(width)).current;
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const leaving = useRef(false);
+
+  useEffect(() => {
+    Animated.timing(slide, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [slide]);
+
+  const leave = useRef(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    Keyboard.dismiss();
+    Animated.timing(slide, {
+      toValue: widthRef.current,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => onCloseRef.current());
+  }).current;
+
+  const backSwipe = useMemo(
+    () =>
+      PanResponder.create({
+        // Taps and vertical scrolling pass through. Only a sideways drag that
+        // starts at the left edge is taken over, even from the message list.
+        // (moveX - dx is where the finger went down; x0 is not set until the gesture is taken.)
+        onMoveShouldSetPanResponderCapture: (_event, g) =>
+          !leaving.current && g.moveX - g.dx <= EDGE_WIDTH && g.dx > 8 && g.dx > Math.abs(g.dy) * 1.5,
+        onPanResponderGrant: () => Keyboard.dismiss(),
+        onPanResponderMove: (_event, g) => slide.setValue(Math.max(0, g.dx)),
+        onPanResponderRelease: (_event, g) => {
+          if (g.dx > widthRef.current / 3 || g.vx > 0.5) leave();
+          else Animated.spring(slide, { toValue: 0, bounciness: 0, useNativeDriver: true }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(slide, { toValue: 0, bounciness: 0, useNativeDriver: true }).start();
+        },
+      }),
+    [slide, leave],
+  );
+
   const chatId = isRoom ? chat.room.id : chat.bot.id;
   const title = isRoom ? chat.room.name : chat.bot.name;
   const members = isRoom ? chat.members : [chat.bot];
@@ -174,9 +228,10 @@ export function ChatScreen({
   const sceneScale = Math.max(2, Math.min(4, Math.floor(width / ROOM_SCENE_WIDTH)));
 
   return (
+    <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-        <IconButton onPress={onClose} label="Back">
+        <IconButton onPress={leave} label="Back">
           <BackIcon />
         </IconButton>
         {!isRoom && <Avatar config={chat.bot.avatar} size={32} />}
@@ -327,10 +382,25 @@ export function ChatScreen({
         )}
       </View>
     </KeyboardAvoidingView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Covers the tabs underneath, which show through while the chat slides away.
+  root: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    backgroundColor: colors.paper,
+    shadowColor: colors.ink,
+    shadowOffset: { width: -4, height: 0 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
