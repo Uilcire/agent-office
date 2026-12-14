@@ -16,6 +16,16 @@ npm run dev
 
 Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open the `Network` address that the dev command prints (for example `http://192.168.x.x:5180`).
 
+### From a phone, with no computer
+
+The repo opens in GitHub Codespaces, a computer in the cloud that runs the app for you:
+
+1. On github.com, open this repo, pick the branch to test, then tap **Code**, the **Codespaces** tab, and **Create codespace**.
+2. Wait a few minutes the first time while it installs. The app then starts on its own.
+3. Open the **Ports** tab and tap the globe next to port 5180, or open `https://<codespace-name>-5180.app.github.dev`. The link only works for your GitHub account.
+
+Stop the codespace when you're done (github.com/codespaces), so it doesn't use up free hours. Keys and chats saved there stay in that codespace only.
+
 A teammate with no provider answers with a canned demo line, so the office and the meeting rooms can be tried before adding a key.
 
 ## How a meeting room works

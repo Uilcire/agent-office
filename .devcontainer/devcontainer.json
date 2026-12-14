@@ -1,0 +1,16 @@
+{
+  // Opens the app in GitHub Codespaces, so it can be tested from any browser,
+  // a phone included. The dev server starts on its own; port 5180 stays
+  // private to your GitHub account.
+  "name": "Agent Office",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci",
+  "postAttachCommand": "npm run dev",
+  "forwardPorts": [5180],
+  "portsAttributes": {
+    "5180": {
+      "label": "Agent Office",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}

@@ -9,5 +9,8 @@ export default defineConfig({
     host: true,
     port: 5180,
     strictPort: true,
+    // Let a GitHub Codespaces preview link (…-5180.app.github.dev) open the
+    // app, so it can be tested from a phone with no computer nearby.
+    allowedHosts: [".app.github.dev"],
   },
 });
