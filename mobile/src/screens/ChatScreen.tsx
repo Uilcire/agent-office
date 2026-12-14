@@ -22,6 +22,7 @@ import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
 import { BackIcon, BroomIcon, PencilIcon, PlayIcon, SendIcon, StopIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
+import { DictationButton, type DictationNote } from '../ui/DictationButton';
 import { ROOM_SCENE_WIDTH, RoomScene } from '../ui/RoomScene';
 import { colors, LINE, ui } from '../ui/theme';
 
@@ -114,6 +115,7 @@ export function ChatScreen({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [draft, setDraft] = useState('');
+  const [dictationNote, setDictationNote] = useState<DictationNote>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stickToBottom = useRef(true);
@@ -137,8 +139,13 @@ export function ChatScreen({
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
     setDraft('');
+    setDictationNote(null);
     stickToBottom.current = true;
   }, [chatId]);
+
+  const addDictation = (text: string) => {
+    setDraft((current) => (current.trim() === '' ? text : `${current.replace(/\s+$/, '')} ${text}`));
+  };
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
@@ -289,7 +296,11 @@ export function ChatScreen({
         </View>
       )}
 
-      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      {dictationNote && (
+        <Text style={[styles.dictationNote, dictationNote.error && { color: colors.red }]}>{dictationNote.text}</Text>
+      )}
+
+      <View style={[styles.composer, dictationNote && { borderTopWidth: 0 }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <TextInput
           ref={input}
           style={styles.input}
@@ -299,6 +310,7 @@ export function ChatScreen({
           placeholderTextColor="#a39aad"
           multiline
         />
+        <DictationButton key={chatId} providers={providers} onText={addDictation} onNote={setDictationNote} />
         {busy ? (
           <Pressable style={[styles.send, styles.stop]} onPress={onStop} accessibilityLabel="Stop the replies">
             <StopIcon color={colors.white} />
@@ -417,4 +429,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stop: { backgroundColor: colors.ink },
+  dictationNote: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    backgroundColor: colors.card,
+    borderTopWidth: LINE,
+    borderTopColor: colors.ink,
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
 });
