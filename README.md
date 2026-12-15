@@ -1,6 +1,6 @@
 # Agent Office
 
-A little pixel-art office where each desk is an AI teammate with its own name, job, personality and pixel portrait. Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and answer in turn.
+A little pixel-art office staffed by cats: each desk is an AI teammate with its own name, job, personality and look (one of twelve cat breeds, with a coat, eye color, signature collar and an extra such as glasses or a bell). Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and answer in turn.
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
@@ -20,7 +20,7 @@ A teammate with no provider answers with a canned demo line, so the office and t
 
 ## How hiring works
 
-You hire by talking to Harper in HR, who has the first desk. Say who you need, answer a few questions, and Harper writes up a candidate: a name, a job title, a resume (what they can do, their skills, their qualities) and the brief they will work from. Ask for changes until it fits, then press Hire on the resume card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
+You hire by talking to Harper in HR, who has the first desk. Say who you need, answer a few questions, and Harper writes up a candidate: a name, a job title, a resume (what they can do, their skills, their qualities) and the brief they will work from. Ask for changes until it fits, shuffle or customise the candidate's look if you like, then press Hire on the resume card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
 
 The hiring chat is kept in the browser, not on the server, and is cleared once you hire.
 
@@ -33,7 +33,7 @@ A room is a group chat. When you send a message, the teammates answer one after 
 | Path | What it is |
 | --- | --- |
 | `src/` | The web app (React): the office floor, chat, forms, settings |
-| `src/pixel/` | The pixel art: characters, furniture, and the helpers that draw them |
+| `src/pixel/` | The pixel art: the cat sprite (`character.tsx`), furniture, and the helpers that draw them |
 | `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), the HR interviewer (`hr.ts`) |
 | `shared/types.ts` | Types and constants used by both sides |
 | `cloudflare.config.ts` | Server config: entry point, static assets, the database binding |

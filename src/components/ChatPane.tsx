@@ -2,9 +2,12 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
-import { Avatar } from "../pixel/character";
+import { Avatar, breedName } from "../pixel/character";
+import { PlantArt, WindowArt } from "../pixel/props";
+import { PixelCanvas } from "../pixel/sprite";
 import { isNotice, type ChatEntry, type Turn } from "../store";
-import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon, SendIcon, StopIcon } from "./Icons";
+import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon, StopIcon } from "./Icons";
+import { DeskArt, moodFor } from "./Office";
 import { RoomScene } from "./RoomScene";
 
 const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
@@ -15,6 +18,8 @@ const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
 };
 
 const DM_STARTERS = ["Introduce yourself", "What can you help me with?", "What should I ask you first?"];
+/** Quick replies offered under a conversation that has started. */
+const DM_QUICK = ["Shorter", "Tell me more", "Why does that work?"];
 const ROOM_STARTERS = [
   "Everyone, introduce yourselves in one line",
   "What should we work on today?",
@@ -61,21 +66,26 @@ function BotRow({
   /** The saved message, once the reply is finished. */
   message: Message | null;
 }) {
+  if (!text) {
+    // Nothing written yet: a typing indicator rather than an empty bubble.
+    return (
+      <div className="typing-row" role="status">
+        <span className="typing-bubble px" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        {author?.name ?? "A teammate"} is typing
+      </div>
+    );
+  }
   return (
     <div className="msg msg-bot">
-      {author ? <Avatar config={author.avatar} size={32} /> : <span className="avatar avatar-gone" />}
+      {author ? <Avatar config={author.avatar} size={44} /> : <span className="avatar avatar-gone" />}
       <div className="msg-body">
         {showName && <div className="msg-author">{author?.name ?? "Former teammate"}</div>}
-        <div className="msg-bubble">
-          {text ? (
-            <BotText text={text} />
-          ) : (
-            <span className="typing-dots" aria-label={`${author?.name ?? "A teammate"} is typing`}>
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
+        <div className="msg-bubble px">
+          <BotText text={text} />
         </div>
         {message && (
           <div className="msg-meta">
@@ -121,6 +131,7 @@ export function ChatPane({
   onOpenSettings: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const hour = new Date().getHours();
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -134,12 +145,15 @@ export function ChatPane({
   const demoCount = members.filter((bot) => bot.providerId === null).length;
 
   let subtitle: string;
+  /** What the teammate thinks with, shown on hover. */
+  let brain: string | undefined;
   if (isRoom) {
     subtitle = members.length === 0 ? "Nobody here yet" : members.map((bot) => bot.name).join(", ");
   } else {
     const provider = providers.find((p) => p.id === chat.bot.providerId);
     const model = CLAUDE_MODELS.find((m) => m.id === chat.bot.model)?.label.replace("Claude ", "") ?? chat.bot.model;
-    subtitle = `${chat.bot.role} · ${provider ? model : "Demo mode"}`;
+    subtitle = `${chat.bot.role} · ${breedName(chat.bot.avatar.breed)}`;
+    brain = provider ? `Thinks with ${provider.name} · ${model}` : "Demo mode";
   }
 
   // Start each chat with an empty draft, at the bottom of the history.
@@ -204,8 +218,7 @@ export function ChatPane({
         <button type="button" className="icon-btn chat-back" onClick={onClose} aria-label="Back">
           <BackIcon />
         </button>
-        {!isRoom && <Avatar config={chat.bot.avatar} size={48} />}
-        <div className="chat-title">
+        <div className="chat-title" title={brain}>
           <strong>{title}</strong>
           <span>{subtitle}</span>
         </div>
@@ -218,13 +231,28 @@ export function ChatPane({
         >
           <PencilIcon size={19} />
         </button>
-        <button type="button" className="icon-btn" onClick={onClear} aria-label="Clear this chat" title="Clear chat">
-          <BroomIcon size={19} />
+        <button type="button" className="btn btn-small chat-clear" onClick={onClear} aria-label="Clear this chat">
+          <BroomIcon size={16} />
+          <span>Clear chat</span>
         </button>
         <button type="button" className="icon-btn chat-close" onClick={onClose} aria-label="Close chat" title="Close">
           <CloseIcon size={19} />
         </button>
       </header>
+
+      {!isRoom && (
+        <div className="chat-strip" aria-hidden="true">
+          <PixelCanvas width={30} height={24} className="chat-strip-window">
+            <WindowArt hour={hour} />
+          </PixelCanvas>
+          <PixelCanvas width={16} height={26} className="chat-strip-plant">
+            <PlantArt />
+          </PixelCanvas>
+          <div className="chat-strip-desk">
+            <DeskArt bot={chat.bot} busy={busy} mood={busy ? "happy" : moodFor(false, hour)} />
+          </div>
+        </div>
+      )}
 
       {isRoom && (
         <div className="chat-stage">
@@ -253,7 +281,6 @@ export function ChatPane({
 
         {empty && (
           <div className="chat-empty">
-            {!isRoom && <Avatar config={chat.bot.avatar} size={96} />}
             <h2>{isRoom ? "The room is ready" : `Say hi to ${title}`}</h2>
             <p>
               {isRoom
@@ -284,7 +311,7 @@ export function ChatPane({
             return (
               <div key={entry.id} className="msg msg-user">
                 <div className="msg-body">
-                  <div className="msg-bubble">{entry.content}</div>
+                  <div className="msg-bubble px">{entry.content}</div>
                   <div className="msg-meta">{timeLabel(entry.createdAt)}</div>
                 </div>
               </div>
@@ -303,11 +330,19 @@ export function ChatPane({
         )}
       </div>
 
-      {isRoom && hasMessages && !busy && members.length > 0 && (
+      {hasMessages && !busy && members.length > 0 && (
         <div className="chat-actions">
-          <button type="button" className="chip" onClick={keepGoing}>
-            <PlayIcon size={14} /> Let them keep talking
-          </button>
+          {isRoom ? (
+            <button type="button" className="chip" onClick={keepGoing}>
+              <PlayIcon size={14} /> Let them keep talking
+            </button>
+          ) : (
+            DM_QUICK.map((reply) => (
+              <button key={reply} type="button" className="chip" onClick={() => void submit(reply)}>
+                {reply}
+              </button>
+            ))
+          )}
         </div>
       )}
 
@@ -319,6 +354,7 @@ export function ChatPane({
         }}
       >
         <textarea
+          className="px"
           ref={input}
           rows={1}
           value={draft}
@@ -328,12 +364,13 @@ export function ChatPane({
           onKeyDown={onKeyDown}
         />
         {busy ? (
-          <button type="button" className="send-btn is-stop" onClick={onStop} aria-label="Stop the replies">
-            <StopIcon />
+          <button type="button" className="send-btn pxb is-stop" onClick={onStop} aria-label="Stop the replies">
+            <StopIcon size={16} />
+            <span>Stop</span>
           </button>
         ) : (
-          <button type="submit" className="send-btn" disabled={draft.trim() === ""} aria-label="Send">
-            <SendIcon />
+          <button type="submit" className="send-btn pxb" disabled={draft.trim() === ""}>
+            Send
           </button>
         )}
       </form>

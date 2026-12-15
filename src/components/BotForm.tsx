@@ -13,10 +13,9 @@ import {
   type Resume,
 } from "../../shared/types";
 import { ApiError, api } from "../api";
-import { ACCESSORIES, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_TONES, randomAvatar } from "../avatar";
-import { Avatar } from "../pixel/character";
+import { randomAvatar } from "../avatar";
+import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./CatLook";
 import { ResumeSections } from "./HrPane";
-import { ChevronLeft, ChevronRight, DiceIcon } from "./Icons";
 import { Modal } from "./Modal";
 
 const PRESETS: { label: string; name: string; role: string; personality: string }[] = [
@@ -63,66 +62,6 @@ const PRESETS: { label: string; name: string; role: string; personality: string 
       "You are a calm senior engineer. Help me debug by asking what I expected and what actually happened, then narrow down the cause step by step. Show code when it helps.",
   },
 ];
-
-function Swatches({
-  label,
-  colors,
-  value,
-  onChange,
-}: {
-  label: string;
-  colors: string[];
-  value: number;
-  onChange: (index: number) => void;
-}) {
-  return (
-    <div className="look-row">
-      <span className="look-label">{label}</span>
-      <div className="swatches" role="radiogroup" aria-label={label}>
-        {colors.map((color, index) => (
-          <button
-            key={color}
-            type="button"
-            role="radio"
-            aria-checked={index === value}
-            aria-label={`${label} ${index + 1}`}
-            className={`swatch${index === value ? " is-on" : ""}`}
-            style={{ background: color }}
-            onClick={() => onChange(index)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Stepper({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: string[];
-  value: number;
-  onChange: (index: number) => void;
-}) {
-  const step = (by: number) => onChange((value + by + options.length) % options.length);
-  return (
-    <div className="look-row">
-      <span className="look-label">{label}</span>
-      <div className="stepper">
-        <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label={`Previous ${label.toLowerCase()}`}>
-          <ChevronLeft size={18} />
-        </button>
-        <span aria-live="polite">{options[value % options.length]}</span>
-        <button type="button" className="icon-btn" onClick={() => step(1)} aria-label={`Next ${label.toLowerCase()}`}>
-          <ChevronRight size={18} />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** The "hire a teammate" form, also used to edit an existing one. */
 export function BotForm({
@@ -189,7 +128,6 @@ export function BotForm({
     }
   };
 
-  const look = (part: Partial<AvatarConfig>) => setAvatar((current) => ({ ...current, ...part }));
   const ready = name.trim() !== "" && role.trim() !== "" && (provider === null || model.trim() !== "");
 
   const submit = async (event: React.FormEvent) => {
@@ -219,6 +157,8 @@ export function BotForm({
   return (
     <Modal
       title={bot ? `Edit ${bot.name}` : "Hire a teammate"}
+      subtitle={bot ? "Change their look, job or brain." : "Pick a cat, give them a desk and a job. They start today."}
+      size="wide"
       onClose={onClose}
       footer={
         <>
@@ -237,192 +177,185 @@ export function BotForm({
         </>
       }
     >
-      <form id={formId} className="bot-form" onSubmit={submit}>
-        {!bot && (
-          <div className="field">
-            <span className="field-label">Start from a template (optional)</span>
-            <div className="chips">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  className={`chip${role === preset.role && personality === preset.personality ? " is-on" : ""}`}
-                  onClick={() => {
-                    setRole(preset.role);
-                    setPersonality(preset.personality);
-                    setName((current) =>
-                      current.trim() === "" || PRESETS.some((p) => p.name === current) ? preset.name : current,
-                    );
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
+      <div className="hire-layout">
+        <aside className="hire-aside">
+          <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? "On the team" : "Now hiring"} />
+          <SurpriseButton onShuffle={() => setAvatar((current) => shuffled(current))} />
+          <StaffBadge look={avatar} name={name.trim()} role={role.trim()} />
+        </aside>
+        <form id={formId} className="bot-form hire-panel" onSubmit={submit}>
+          <LookPickers look={avatar} onChange={setAvatar} />
+          <div className="dash-rule" />
+          {!bot && (
+            <div className="field">
+              <span className="field-label">Start from a template (optional)</span>
+              <div className="chips">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={`chip${role === preset.role && personality === preset.personality ? " is-on" : ""}`}
+                    onClick={() => {
+                      setRole(preset.role);
+                      setPersonality(preset.personality);
+                      setName((current) =>
+                        current.trim() === "" || PRESETS.some((p) => p.name === current) ? preset.name : current,
+                      );
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="look">
-          <div className="look-preview">
-            <Avatar config={avatar} size={112} />
-            <button type="button" className="btn btn-small" onClick={() => setAvatar(randomAvatar())}>
-              <DiceIcon size={16} /> Shuffle
-            </button>
-          </div>
-          <div className="look-controls">
-            <Swatches label="Skin" colors={SKIN_TONES} value={avatar.skin} onChange={(skin) => look({ skin })} />
-            <Stepper label="Hair" options={HAIR_STYLES} value={avatar.hairStyle} onChange={(hairStyle) => look({ hairStyle })} />
-            <Swatches label="Hair color" colors={HAIR_COLORS} value={avatar.hairColor} onChange={(hairColor) => look({ hairColor })} />
-            <Swatches label="Shirt" colors={SHIRT_COLORS} value={avatar.shirt} onChange={(shirt) => look({ shirt })} />
-            <Stepper label="Extra" options={ACCESSORIES} value={avatar.accessory} onChange={(accessory) => look({ accessory })} />
-          </div>
-        </div>
-
-        <div className="field-pair">
-          <label className="field">
-            <span className="field-label">Name</span>
-            <input
-              value={name}
-              maxLength={LIMITS.name}
-              placeholder="e.g. Mira"
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="off"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Job title</span>
-            <input
-              value={role}
-              maxLength={LIMITS.role}
-              placeholder="e.g. Blunt Editor"
-              onChange={(event) => setRole(event.target.value)}
-              autoComplete="off"
-            />
-          </label>
-        </div>
-
-        <label className="field">
-          <span className="field-label">Personality and instructions</span>
-          <textarea
-            value={personality}
-            rows={5}
-            maxLength={LIMITS.personality}
-            placeholder="How should this teammate think, talk and help? Write it the way you would brief a new colleague."
-            onChange={(event) => setPersonality(event.target.value)}
-          />
-        </label>
-
-        {resume && (
-          <div className="field">
-            <span className="field-label">Resume from HR</span>
-            <div className="resume resume-inline">
-              <ResumeSections resume={resume} />
-            </div>
-            <p className="field-hint">
-              {name.trim() || "This teammate"} works from this as well as the instructions above.{" "}
-              <button type="button" className="link-btn" onClick={() => setResume(null)}>
-                Remove the resume
-              </button>
-            </p>
-          </div>
-        )}
-
-        <div className="field-pair">
-          <label className="field">
-            <span className="field-label">Brain (AI provider)</span>
-            <select value={provider?.id ?? ""} onChange={(event) => pickProvider(event.target.value)}>
-              <option value="">Demo mode (canned replies)</option>
-              {providers.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {usesClaude && (
+          <div className="field-pair">
             <label className="field">
-              <span className="field-label">Model</span>
-              <select value={model} onChange={(event) => setModel(event.target.value)}>
-                {!CLAUDE_MODELS.some((option) => option.id === model) && model !== "" && <option value={model}>{model}</option>}
-                {CLAUDE_MODELS.map((option) => (
+              <span className="field-label">Name</span>
+              <input
+                value={name}
+                maxLength={LIMITS.name}
+                placeholder="e.g. Mira"
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Job title</span>
+              <input
+                value={role}
+                maxLength={LIMITS.role}
+                placeholder="e.g. Blunt Editor"
+                onChange={(event) => setRole(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+          </div>
+
+          <label className="field">
+            <span className="field-label">Personality and instructions</span>
+            <textarea
+              value={personality}
+              rows={5}
+              maxLength={LIMITS.personality}
+              placeholder="How should this teammate think, talk and help? Write it the way you would brief a new colleague."
+              onChange={(event) => setPersonality(event.target.value)}
+            />
+          </label>
+
+          {resume && (
+            <div className="field">
+              <span className="field-label">Resume from HR</span>
+              <div className="resume resume-inline">
+                <ResumeSections resume={resume} />
+              </div>
+              <p className="field-hint">
+                {name.trim() || "This teammate"} works from this as well as the instructions above.{" "}
+                <button type="button" className="link-btn" onClick={() => setResume(null)}>
+                  Remove the resume
+                </button>
+              </p>
+            </div>
+          )}
+
+          <div className="field-pair">
+            <label className="field">
+              <span className="field-label">Brain (AI provider)</span>
+              <select value={provider?.id ?? ""} onChange={(event) => pickProvider(event.target.value)}>
+                <option value="">Demo mode (canned replies)</option>
+                {providers.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {option.label} ({option.blurb.toLowerCase()})
+                    {option.name}
                   </option>
                 ))}
               </select>
             </label>
-          )}
 
-          {provider && !usesClaude && (
-            <label className="field">
-              <span className="field-label">Model</span>
-              <input
-                value={model}
-                maxLength={LIMITS.model}
-                list="provider-models"
-                placeholder={offered === null ? "Loading models…" : `e.g. ${modelExample}`}
-                onChange={(event) => setModel(event.target.value)}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
-              <datalist id="provider-models">
-                {(offered ?? []).map((id) => (
-                  <option key={id} value={id} />
-                ))}
-              </datalist>
-            </label>
-          )}
-        </div>
+            {usesClaude && (
+              <label className="field">
+                <span className="field-label">Model</span>
+                <select value={model} onChange={(event) => setModel(event.target.value)}>
+                  {!CLAUDE_MODELS.some((option) => option.id === model) && model !== "" && <option value={model}>{model}</option>}
+                  {CLAUDE_MODELS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label} ({option.blurb.toLowerCase()})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
-        {provider && !usesClaude && offered !== null && offered.length > 0 && model.trim() === "" && (
-          <div className="chips">
-            {offered.slice(0, 8).map((id) => (
-              <button key={id} type="button" className="chip" onClick={() => setModel(id)}>
-                {id}
-              </button>
-            ))}
+            {provider && !usesClaude && (
+              <label className="field">
+                <span className="field-label">Model</span>
+                <input
+                  value={model}
+                  maxLength={LIMITS.model}
+                  list="provider-models"
+                  placeholder={offered === null ? "Loading models…" : `e.g. ${modelExample}`}
+                  onChange={(event) => setModel(event.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                />
+                <datalist id="provider-models">
+                  {(offered ?? []).map((id) => (
+                    <option key={id} value={id} />
+                  ))}
+                </datalist>
+              </label>
+            )}
           </div>
-        )}
 
-        {providers.length === 0 && (
-          <p className="field-hint">
-            No AI provider yet, so this teammate will give canned demo replies.{" "}
-            <button type="button" className="link-btn" onClick={onOpenSettings}>
-              Add one in Settings
-            </button>{" "}
-            (Claude, DeepSeek, GLM and others), then pick it here.
-          </p>
-        )}
-
-        {usesClaude && (
-          <div className="field">
-            <span className="field-label">Thinking</span>
-            <div className="segmented" role="radiogroup" aria-label="Thinking">
-              {EFFORTS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={effort === option.id}
-                  className={effort === option.id ? "is-on" : ""}
-                  title={option.blurb}
-                  onClick={() => setEffort(option.id)}
-                >
-                  {option.label}
+          {provider && !usesClaude && offered !== null && offered.length > 0 && model.trim() === "" && (
+            <div className="chips">
+              {offered.slice(0, 8).map((id) => (
+                <button key={id} type="button" className="chip" onClick={() => setModel(id)}>
+                  {id}
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
+          {providers.length === 0 && (
+            <p className="field-hint">
+              No AI provider yet, so this teammate will give canned demo replies.{" "}
+              <button type="button" className="link-btn" onClick={onOpenSettings}>
+                Add one in Settings
+              </button>{" "}
+              (Claude, DeepSeek, GLM and others), then pick it here.
+            </p>
+          )}
+
+          {usesClaude && (
+            <div className="field">
+              <span className="field-label">Thinking</span>
+              <div className="segmented" role="radiogroup" aria-label="Thinking">
+                {EFFORTS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={effort === option.id}
+                    className={effort === option.id ? "is-on" : ""}
+                    title={option.blurb}
+                    onClick={() => setEffort(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      </div>
     </Modal>
   );
 }
