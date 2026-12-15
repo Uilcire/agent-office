@@ -15,8 +15,10 @@ import {
 } from "../../shared/types";
 import { ApiError, api } from "../api";
 import { HR_AVATAR, type Hr, type HrBrain, type HrMessage } from "../hr";
-import { Avatar } from "../pixel/character";
-import { BackIcon, BroomIcon, CloseIcon, DiceIcon, SendIcon, StopIcon } from "./Icons";
+import { Avatar, breedName } from "../pixel/character";
+import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./CatLook";
+import { Modal } from "./Modal";
+import { BackIcon, BroomIcon, CloseIcon, DiceIcon, StopIcon } from "./Icons";
 
 const STARTERS = [
   "I need a blunt editor for my essays",
@@ -33,21 +35,25 @@ function HrText({ text }: { text: string }) {
 }
 
 function HrRow({ text, children }: { text: string | null; children?: React.ReactNode }) {
+  if (text === "" && !children) {
+    return (
+      <div className="typing-row" role="status">
+        <span className="typing-bubble px" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        {HR_NAME} is typing
+      </div>
+    );
+  }
   return (
     <div className="msg msg-bot">
-      <Avatar config={HR_AVATAR} size={32} />
+      <Avatar config={HR_AVATAR} size={44} />
       <div className="msg-body">
-        {text !== null && (
+        {text && (
           <div className="msg-bubble">
-            {text ? (
-              <HrText text={text} />
-            ) : (
-              <span className="typing-dots" aria-label={`${HR_NAME} is typing`}>
-                <i />
-                <i />
-                <i />
-              </span>
-            )}
+            <HrText text={text} />
           </div>
         )}
         {children}
@@ -90,6 +96,7 @@ function ResumeCard({
   brainLabel,
   disabled,
   onShuffle,
+  onLook,
   onHire,
 }: {
   candidate: Candidate;
@@ -99,9 +106,12 @@ function ResumeCard({
   /** True while HR is writing, when hiring has to wait. */
   disabled: boolean;
   onShuffle: () => void;
+  /** Set a look picked by hand. */
+  onLook: (look: AvatarConfig) => void;
   onHire: () => Promise<void>;
 }) {
   const [hiring, setHiring] = useState(false);
+  const [styling, setStyling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const hire = async () => {
@@ -120,17 +130,34 @@ function ResumeCard({
     <article className="resume" aria-label={`Candidate: ${candidate.name}, ${candidate.role}`}>
       <header className="resume-head">
         <div className="resume-face">
-          <Avatar config={avatar} size={72} />
-          <button type="button" className="icon-btn" onClick={onShuffle} aria-label="Shuffle their look" title="Shuffle look">
+          <Avatar config={avatar} size={66} />
+          <button type="button" className="icon-btn px" onClick={onShuffle} aria-label="Shuffle their look" title="Shuffle look">
             <DiceIcon size={16} />
           </button>
         </div>
         <div className="resume-title">
           <span className="resume-tag">Candidate</span>
           <strong>{candidate.name}</strong>
-          <span>{candidate.role}</span>
+          <span>
+            {candidate.role} · {breedName(avatar.breed)}
+          </span>
+          <button type="button" className="link-btn" onClick={() => setStyling(true)}>
+            Customise their look
+          </button>
         </div>
       </header>
+      {styling && (
+        <LookDialog
+          name={candidate.name}
+          role={candidate.role}
+          look={avatar}
+          onDone={(look) => {
+            onLook(look);
+            setStyling(false);
+          }}
+          onClose={() => setStyling(false)}
+        />
+      )}
       <ResumeSections resume={candidate.resume} />
       <details className="resume-brief">
         <summary>The brief {candidate.name} will work from</summary>
@@ -150,6 +177,53 @@ function ResumeCard({
         </span>
       </footer>
     </article>
+  );
+}
+
+/** Pick a candidate's look by hand, with the same controls as the hiring form. */
+function LookDialog({
+  name,
+  role,
+  look: initial,
+  onDone,
+  onClose,
+}: {
+  name: string;
+  role: string;
+  look: AvatarConfig;
+  onDone: (look: AvatarConfig) => void;
+  onClose: () => void;
+}) {
+  const [look, setLook] = useState(initial);
+  return (
+    <Modal
+      title={`Customise ${name}`}
+      subtitle="Pick a cat for this desk. HR keeps the rest of the resume."
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <span className="spacer" />
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => onDone(look)}>
+            Done
+          </button>
+        </>
+      }
+    >
+      <div className="hire-layout">
+        <aside className="hire-aside">
+          <LookPreview look={look} name={name} role={role} />
+          <SurpriseButton onShuffle={() => setLook((current) => shuffled(current))} />
+          <StaffBadge look={look} name={name} role={role} />
+        </aside>
+        <div className="hire-panel">
+          <LookPickers look={look} onChange={setLook} />
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -319,6 +393,7 @@ export function HrPane({
               brainLabel={brainLabel}
               disabled={busy || !canChat}
               onShuffle={() => hr.shuffleLook(message.id)}
+              onLook={(look) => hr.setLook(message.id, look)}
               onHire={() => onHire(candidate, avatar)}
             />
           ) : (
@@ -340,7 +415,7 @@ export function HrPane({
         <button type="button" className="icon-btn chat-back" onClick={onClose} aria-label="Back">
           <BackIcon />
         </button>
-        <Avatar config={HR_AVATAR} size={48} />
+        <Avatar config={HR_AVATAR} size={44} />
         <div className="chat-title">
           <strong>{HR_NAME}</strong>
           <span>HR · Tell them who you need</span>
@@ -418,6 +493,7 @@ export function HrPane({
         }}
       >
         <textarea
+          className="px"
           ref={input}
           rows={1}
           value={draft}
@@ -428,12 +504,13 @@ export function HrPane({
           onKeyDown={onKeyDown}
         />
         {busy ? (
-          <button type="button" className="send-btn is-stop" onClick={hr.stop} aria-label="Stop the reply">
-            <StopIcon />
+          <button type="button" className="send-btn pxb is-stop" onClick={hr.stop} aria-label="Stop the reply">
+            <StopIcon size={16} />
+            <span>Stop</span>
           </button>
         ) : (
-          <button type="submit" className="send-btn" disabled={draft.trim() === "" || !canChat} aria-label="Send">
-            <SendIcon />
+          <button type="submit" className="send-btn pxb" disabled={draft.trim() === "" || !canChat}>
+            Send
           </button>
         )}
       </form>

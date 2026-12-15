@@ -3,7 +3,6 @@ import {
   EFFORTS,
   LIMITS,
   type AppState,
-  type AvatarConfig,
   type Bot,
   type BotInput,
   type HrStreamEvent,
@@ -13,6 +12,7 @@ import {
   type RoomInput,
   type StreamEvent,
 } from "../shared/types";
+import { normalizeAvatar } from "../shared/avatar";
 import {
   CONTINUE_NUDGE,
   demoLine,
@@ -69,12 +69,7 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
   return body as Record<string, unknown>;
 }
 
-function avatarPart(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 100 ? value : 0;
-}
-
 async function parseBotInput(database: D1Database, b: Record<string, unknown>): Promise<BotInput> {
-  const avatar = (typeof b.avatar === "object" && b.avatar !== null ? b.avatar : {}) as Record<string, unknown>;
   const effort = EFFORTS.find((e) => e.id === b.effort);
   if (!effort) throw new InputError("Pick one of the listed thinking levels.");
 
@@ -85,15 +80,11 @@ async function parseBotInput(database: D1Database, b: Record<string, unknown>): 
   }
   const model = text(b.model, "Model", LIMITS.model, providerId !== null);
 
-  const parsedAvatar: AvatarConfig = {
-    skin: avatarPart(avatar.skin),
-    hairStyle: avatarPart(avatar.hairStyle),
-    hairColor: avatarPart(avatar.hairColor),
-    shirt: avatarPart(avatar.shirt),
-    accessory: avatarPart(avatar.accessory),
-  };
+  const name = text(b.name, "Name", LIMITS.name);
+  // An old-style look (a person) becomes a cat; the name picks its breed.
+  const parsedAvatar = normalizeAvatar(b.avatar, name);
   return {
-    name: text(b.name, "Name", LIMITS.name),
+    name,
     role: text(b.role, "Job title", LIMITS.role),
     personality: text(b.personality, "Personality", LIMITS.personality, false),
     avatar: parsedAvatar,

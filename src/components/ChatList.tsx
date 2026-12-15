@@ -100,7 +100,7 @@ export function ChatList({
         className={`chatlist-row chatlist-hr${selectedId === HR_BOT.id ? " is-selected" : ""}`}
         onClick={onHire}
       >
-        <Avatar config={HR_BOT.avatar} size={48} />
+        <Avatar config={HR_BOT.avatar} size={44} />
         <span className="chatlist-text">
           <span className="chatlist-top">
             <strong>{HR_BOT.name}</strong>
@@ -130,10 +130,10 @@ export function ChatList({
                 >
                   {row.isRoom ? (
                     <span className={`face-stack faces-${row.faces.length}`} aria-hidden="true">
-                      {row.faces.length === 0 ? <TeamIcon size={22} /> : row.faces.map((bot) => <Avatar key={bot.id} config={bot.avatar} size={row.faces.length === 1 ? 48 : 32} />)}
+                      {row.faces.length === 0 ? <TeamIcon size={22} /> : row.faces.map((bot) => <Avatar key={bot.id} config={bot.avatar} size={row.faces.length === 1 ? 44 : 33} />)}
                     </span>
                   ) : (
-                    <Avatar config={row.faces[0].avatar} size={48} />
+                    <Avatar config={row.faces[0].avatar} size={44} />
                   )}
                   <span className="chatlist-text">
                     <span className="chatlist-top">

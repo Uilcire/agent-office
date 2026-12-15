@@ -13,9 +13,10 @@ import {
 } from "../shared/types";
 import { ApiError, sendToHr } from "./api";
 import { randomAvatar } from "./avatar";
+import { normalizeAvatar } from "../shared/avatar";
 
 /** How HR looks. HR is built in, so this is fixed rather than stored. */
-export const HR_AVATAR: AvatarConfig = { skin: 1, hairStyle: 2, hairColor: 1, shirt: 4, accessory: 1 };
+export const HR_AVATAR: AvatarConfig = { breed: "calico", coat: "", eyes: "", collar: "#9b6fd6", extra: "glasses" };
 
 /** HR in the shape of a teammate, for the places that draw one (the desk, the chat list). */
 export const HR_BOT: Bot = {
@@ -65,6 +66,8 @@ export interface Hr {
   reset: () => void;
   /** Give the candidate in a message a new random look. */
   shuffleLook: (messageId: string) => void;
+  /** Give the candidate in this message a look picked by hand. */
+  setLook: (messageId: string, avatar: AvatarConfig) => void;
 }
 
 const STORE_KEY = "agent-office:hr";
@@ -77,7 +80,10 @@ interface Stored {
 function load(): Stored {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Partial<Stored> | null;
-    return { messages: Array.isArray(raw?.messages) ? raw.messages : [], brain: raw?.brain ?? null };
+    const messages = Array.isArray(raw?.messages) ? raw.messages : [];
+    // A candidate saved before the office turned into cats gets a cat look.
+    for (const message of messages) if (message.avatar) message.avatar = normalizeAvatar(message.avatar, message.id);
+    return { messages, brain: raw?.brain ?? null };
   } catch {
     return { messages: [], brain: null };
   }
@@ -225,5 +231,9 @@ export function useHr(providers: Provider[], bots: Bot[]): Hr {
     setMessages((list) => list.map((message) => (message.id === messageId ? { ...message, avatar: randomAvatar() } : message)));
   }, []);
 
-  return { messages, reply, error, brain, setBrain: setSavedBrain, send, stop, reset, shuffleLook };
+  const setLook = useCallback((messageId: string, avatar: AvatarConfig) => {
+    setMessages((list) => list.map((message) => (message.id === messageId ? { ...message, avatar } : message)));
+  }, []);
+
+  return { messages, reply, error, brain, setBrain: setSavedBrain, send, stop, reset, shuffleLook, setLook };
 }

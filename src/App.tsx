@@ -4,7 +4,7 @@ import { BotForm } from "./components/BotForm";
 import { ChatList } from "./components/ChatList";
 import { ChatPane, type OpenChat } from "./components/ChatPane";
 import { HrPane } from "./components/HrPane";
-import { ChatIcon, GearIcon, OfficeIcon } from "./components/Icons";
+import { ChatIcon, GearIcon, OfficeIcon, PlusIcon } from "./components/Icons";
 import { ConfirmDialog } from "./components/Modal";
 import { OfficeView } from "./components/Office";
 import { RoomForm } from "./components/RoomForm";
@@ -170,23 +170,45 @@ export function App() {
     <nav className={className} aria-label="Main">
       {className === "rail" && (
         <span className="rail-logo" aria-hidden="true">
-          AO
+          <svg width="27" height="21" viewBox="0 0 9 7" shapeRendering="crispEdges">
+            <path fill="currentColor" d="M2 0h2v2h-2zM5 0h2v2h-2zM0 2h2v2h-2zM7 2h2v2h-2zM3 3h3v1h-3zM2 4h5v2h-5zM3 6h3v1h-3z" />
+          </svg>
         </span>
       )}
-      {NAV.map(({ view: target, label, icon: IconFor }) => (
-        <button
-          key={target}
-          type="button"
-          className={`nav-btn${view === target ? " is-on" : ""}${target === "settings" ? " nav-last" : ""}`}
-          onClick={() => navigate(target)}
-          aria-current={view === target ? "page" : undefined}
-          title={label}
-        >
-          <IconFor />
-          <span>{label}</span>
-          {target === "chats" && anyUnread && <i className="nav-dot" aria-label="New replies" />}
-        </button>
-      ))}
+      {NAV.map(({ view: target, label, icon: IconFor }) => {
+        // While the hiring chat is open, Hire is the lit tab, not Office or Chats.
+        const on = view === target && !(hrOpen && target !== "settings");
+        const button = (
+          <button
+            key={target}
+            type="button"
+            className={`nav-btn${on ? " is-on" : ""}${target === "settings" ? " nav-last" : ""}`}
+            onClick={() => navigate(target)}
+            aria-current={on ? "page" : undefined}
+            title={label}
+          >
+            <IconFor />
+            <span>{label}</span>
+            {target === "chats" && anyUnread && <i className="nav-dot" aria-label="New replies" />}
+          </button>
+        );
+        if (target !== "settings") return button;
+        const hiring = hrOpen && view !== "settings";
+        return [
+          <button
+            key="hire"
+            type="button"
+            className={`nav-btn${hiring ? " is-on" : ""}`}
+            onClick={talkToHr}
+            aria-current={hiring ? "page" : undefined}
+            title="Hire"
+          >
+            <PlusIcon />
+            <span>Hire</span>
+          </button>,
+          button,
+        ];
+      })}
     </nav>
   );
 
