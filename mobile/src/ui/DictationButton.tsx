@@ -16,7 +16,7 @@ import { DICTATION_MAX_SECONDS, NO_DICTATION_PROVIDER } from '../../../shared/sp
 import type { Provider } from '../../../shared/types';
 import { canDictate, SpeechError, transcribeRecording } from '../core/speech';
 import { MicIcon, StopIcon } from './Icons';
-import { colors, LINE } from './theme';
+import { colors, fonts, LINE } from './theme';
 
 // Speech-to-text APIs such as DeepSeek's take 16-bit PCM WAV, which iOS
 // records directly. 16 kHz mono keeps two minutes under 4 MB.
@@ -169,7 +169,6 @@ const styles = StyleSheet.create({
   mic: {
     width: 44,
     height: 44,
-    borderRadius: 14,
     borderWidth: LINE,
     borderColor: colors.ink,
     backgroundColor: colors.card,
@@ -177,5 +176,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recording: { backgroundColor: colors.coral },
-  time: { position: 'absolute', bottom: 2, fontSize: 9.5, fontWeight: '800', color: colors.ink },
+  time: { position: 'absolute', bottom: 2, fontFamily: fonts.label, fontSize: 7, color: colors.ink },
 });

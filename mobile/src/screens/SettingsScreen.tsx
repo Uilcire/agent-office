@@ -11,7 +11,7 @@ import { feedbackConfig } from '../feedback/config';
 import { useFeedbackScreen } from '../feedback';
 import { Button, Chip, Field, IconButton, Input, Sheet, confirm } from '../ui/controls';
 import { PencilIcon, PlusIcon, TrashIcon } from '../ui/Icons';
-import { colors, ui } from '../ui/theme';
+import { colors, fonts, ui } from '../ui/theme';
 
 function message(err: unknown): string {
   return err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
@@ -292,8 +292,8 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 16, paddingBottom: 40 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.sand },
+  dot: { width: 14, height: 14, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.sand },
   dotOn: { backgroundColor: colors.teal },
-  providerName: { fontSize: 15.5, fontWeight: '800', color: colors.ink },
+  providerName: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
   start: { alignSelf: 'flex-start' },
 });

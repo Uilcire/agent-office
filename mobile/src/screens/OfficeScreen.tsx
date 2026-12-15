@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Bot, Room } from '../../../shared/types';
 import { useFeedbackScreen } from '../feedback';
-import { Character } from '../pixel/character';
+import { Cat, CatSprite, type CatMood } from '../pixel/character';
 import {
   BookcaseArt,
   CoffeeArt,
@@ -19,9 +19,7 @@ import {
   WindowArt,
 } from '../pixel/props';
 import { Box, INK, PixelCanvas, Px } from '../pixel/sprite';
-import { PlusIcon } from '../ui/Icons';
-import { ROOM_SCENE_WIDTH, RoomScene } from '../ui/RoomScene';
-import { colors } from '../ui/theme';
+import { colors, fonts, LINE } from '../ui/theme';
 
 function hash(text: string): number {
   let h = 0;
@@ -29,31 +27,49 @@ function hash(text: string): number {
   return h;
 }
 
-const DESK_W = 34;
-const DESK_H = 32;
+const DESK_W = 40;
+const DESK_H = 40;
 
-function DeskArt({ bot, busy, scale }: { bot: Bot | null; busy: boolean; scale: number }) {
+/** Happy while typing, asleep late at night, awake otherwise. */
+export function moodFor(typing: boolean, hour: number): CatMood {
+  if (typing) return 'happy';
+  if (hour >= 23 || hour < 6) return 'asleep';
+  return 'awake';
+}
+
+/** One desk, 40x40 pixels: chair, a seated cat, desk, laptop. Exported for the chat strip and hire preview. */
+export function DeskArt({
+  bot,
+  busy,
+  scale,
+  mood = 'awake',
+}: {
+  bot: Pick<Bot, 'id' | 'avatar'> | null;
+  busy: boolean;
+  scale: number;
+  mood?: CatMood;
+}) {
   return (
     <PixelCanvas width={DESK_W} height={DESK_H} scale={scale}>
-      <Px x={3} y={31} w={28} h={1} fill={INK} opacity={0.16} />
       {/* chair */}
-      <Box x={8} y={10} w={18} h={9} fill={bot ? '#7a6f8a' : '#b3abbf'} />
+      <Box x={8} y={13} w={24} h={12} fill={bot ? '#7a6f8a' : '#b3abbf'} />
       {bot ? (
-        <Character config={bot.avatar} x={9} y={0} seated />
+        <Cat config={bot.avatar} crop="seated" mood={mood} x={6} y={0} />
       ) : (
         <>
-          <Box x={13} y={3} w={8} h={8} fill="#fffaf0" />
-          <Px x={16} y={5} w={2} h={4} fill={INK} />
-          <Px x={15} y={6} w={4} h={2} fill={INK} />
+          <Box x={16} y={8} w={8} h={8} fill="#fffaf0" />
+          <Px x={19} y={10} w={2} h={4} fill={INK} />
+          <Px x={18} y={11} w={4} h={2} fill={INK} />
         </>
       )}
-      {bot && <LaptopArt x={22} y={12} busy={busy} />}
-      {bot && <DeskItemArt x={2} y={11} variant={hash(bot.id)} />}
-      {bot && busy && <TalkBubbleArt x={21} y={0} />}
+      <Px x={3} y={39} w={34} h={1} fill={INK} opacity={0.16} />
       {/* desk */}
-      <Box x={2} y={21} w={30} h={10} fill="#9c6534" />
-      <Box x={1} y={18} w={32} h={4} fill="#e9b97a" />
-      <Px x={2} y={19} w={30} h={1} fill="#f6d6a4" />
+      <Box x={2} y={28} w={36} h={11} fill="#8f5a2c" />
+      <Box x={1} y={25} w={38} h={4} fill="#e9b97a" />
+      <Px x={2} y={26} w={36} h={1} fill="#f6d6a4" />
+      {bot && <LaptopArt x={2} y={18} busy={busy} />}
+      {bot && <DeskItemArt x={33} y={18} variant={hash(bot.id)} />}
+      {bot && busy && <TalkBubbleArt x={29} y={0} />}
     </PixelCanvas>
   );
 }
@@ -66,10 +82,12 @@ function Desk({
   name,
   role,
   onPress,
+  mood = 'awake',
 }: {
   bot: Bot | null;
   scale: number;
   busy?: boolean;
+  mood?: CatMood;
   bubble?: string | null;
   name: string;
   role: string;
@@ -82,7 +100,7 @@ function Desk({
       accessibilityLabel={bot ? `Chat with ${name}, ${role}` : 'Hire a teammate'}
       style={({ pressed }) => [{ width: DESK_W * scale, height: DESK_H * scale }, pressed && { transform: [{ translateY: 2 }] }]}
     >
-      <DeskArt bot={bot} busy={busy} scale={scale} />
+      <DeskArt bot={bot} busy={busy} scale={scale} mood={mood} />
       {bubble ? (
         <View style={styles.bubble}>
           <Text style={styles.bubbleText} numberOfLines={3}>
@@ -91,7 +109,7 @@ function Desk({
         </View>
       ) : null}
       {/* The nameplate sits on the front of the desk. */}
-      <View style={[styles.plate, { top: 22 * scale, height: 8 * scale, left: 3 * scale, right: 3 * scale }]}>
+      <View style={[styles.plate, { top: 29 * scale, height: 9 * scale, left: 3 * scale, right: 3 * scale }]}>
         <Text style={styles.plateName} numberOfLines={1}>
           {name}
         </Text>
@@ -138,9 +156,8 @@ export function OfficeScreen({
   const clock = `${String(hour).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   // Two desks to a row on a phone, more on a wider screen, in whole pixels.
-  const deskScale = width >= 700 ? 5 : width >= 372 ? 4 : 3;
+  const deskScale = width >= 700 ? 5 : width >= 388 ? 4 : 3;
   const wallScale = width >= 372 ? 3 : 2;
-  const roomScale = 2;
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
@@ -195,6 +212,7 @@ export function OfficeScreen({
                 bot={bot}
                 scale={deskScale}
                 busy={typing}
+                mood={moodFor(typing, hour)}
                 bubble={!typing && fresh ? (bot.lastMessage?.content ?? null) : null}
                 name={bot.name}
                 role={bot.role}
@@ -220,18 +238,32 @@ export function OfficeScreen({
                 const members = room.memberIds
                   .map((id) => bots.find((bot) => bot.id === id))
                   .filter((bot): bot is Bot => bot !== undefined);
+                const speaker = members.find((bot) => bot.id === speaking[room.id]);
                 const live = speaking[room.id] !== undefined;
                 return (
                   <Pressable key={room.id} style={styles.roomCard} onPress={() => onOpenChat(room.id)}>
-                    <View style={styles.roomThumb}>
-                      <RoomScene name={room.name} members={members} speakingId={speaking[room.id] ?? null} scale={roomScale} thumb />
+                    <View style={styles.roomWall}>
+                      {Array.from({ length: 4 }, (_, i) => (
+                        <View key={i} style={[styles.roomWallStripe, { left: i * 64 + 32 }]} />
+                      ))}
+                      {members.slice(0, 4).map((bot) => (
+                        // In a View so the faces stack above the absolutely placed wall stripes.
+                        <View key={bot.id}>
+                          <CatSprite config={bot.avatar} crop="face" px={2} mood={bot === speaker ? 'happy' : 'awake'} />
+                        </View>
+                      ))}
                     </View>
+                    <View style={styles.roomLedge} />
                     <View style={styles.roomPlate}>
                       <Text style={styles.roomName} numberOfLines={1}>
                         {room.name}
                       </Text>
-                      <Text style={styles.roomSub}>
-                        {live ? 'In a meeting…' : `${members.length} teammate${members.length === 1 ? '' : 's'}`}
+                      <Text style={[styles.roomSub, live && styles.roomSubLive]} numberOfLines={1}>
+                        {speaker
+                          ? `${speaker.name} is talking`
+                          : live
+                            ? 'In a meeting…'
+                            : `${members.length} teammate${members.length === 1 ? '' : 's'}`}
                       </Text>
                     </View>
                     {unread[room.id] ? <View style={styles.unreadDot} /> : null}
@@ -239,13 +271,8 @@ export function OfficeScreen({
                 );
               })}
               <Pressable style={[styles.roomCard, styles.roomCardNew]} onPress={onNewRoom}>
-                <View style={[styles.roomThumb, styles.roomPlus]}>
-                  <PlusIcon size={28} />
-                </View>
-                <View style={styles.roomPlate}>
-                  <Text style={styles.roomName}>New room</Text>
-                  <Text style={styles.roomSub}>Start a group chat</Text>
-                </View>
+                <Text style={styles.roomPlus}>+</Text>
+                <Text style={styles.roomName}>New room</Text>
               </Pressable>
             </ScrollView>
           </View>
@@ -279,8 +306,8 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     backgroundColor: '#fffdf8',
   },
-  boardTitle: { fontSize: 16, fontWeight: '900', color: colors.ink, textAlign: 'center' },
-  boardSub: { fontSize: 11.5, fontWeight: '700', color: colors.muted },
+  boardTitle: { fontFamily: fonts.label, fontSize: 12, color: colors.ink, textAlign: 'center' },
+  boardSub: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   baseboard: {
     height: 16,
     backgroundColor: colors.baseboard,
@@ -307,8 +334,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.rug,
   },
   plate: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  plateName: { color: '#fffaf0', fontSize: 12, fontWeight: '900' },
-  plateRole: { color: '#f6d6a4', fontSize: 9.5, fontWeight: '700' },
+  plateName: { color: '#fffaf0', fontFamily: fonts.label, fontSize: 9, },
+  plateRole: { color: '#f6d6a4', fontFamily: fonts.body, fontSize: 12, },
   bubble: {
     position: 'absolute',
     top: -14,
@@ -321,25 +348,44 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     zIndex: 2,
   },
-  bubbleText: { fontSize: 11, fontWeight: '700', color: colors.ink, lineHeight: 14 },
+  bubbleText: { fontFamily: fonts.body, fontSize: 14, color: colors.ink, lineHeight: 16 },
   rooms: { marginTop: 30 },
-  roomsTitle: { fontSize: 15, fontWeight: '900', color: colors.ink, marginLeft: 16, marginBottom: 10 },
+  roomsTitle: { fontFamily: fonts.label, fontSize: 11, color: colors.ink, marginLeft: 16, marginBottom: 10 },
   roomsRow: { gap: 14, paddingHorizontal: 16, paddingBottom: 8 },
-  roomCard: { borderWidth: 4, borderColor: colors.ink, backgroundColor: colors.card, width: ROOM_SCENE_WIDTH * 2 + 8 },
-  roomCardNew: { backgroundColor: '#f6ecd8' },
-  roomThumb: { height: 106, overflow: 'hidden', backgroundColor: '#a9bfd6' },
-  roomPlus: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
-  roomPlate: { paddingVertical: 7, paddingHorizontal: 9, borderTopWidth: 4, borderTopColor: colors.ink },
-  roomName: { fontSize: 14, fontWeight: '900', color: colors.ink },
-  roomSub: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  roomCard: {
+    width: 200,
+    backgroundColor: colors.card,
+    borderWidth: LINE,
+    borderColor: colors.ink,
+    shadowColor: colors.ink,
+    shadowOffset: { width: 4, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  roomCardNew: { minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: colors.yellow },
+  roomWall: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+    overflow: 'hidden',
+    backgroundColor: colors.wall,
+  },
+  roomWallStripe: { position: 'absolute', top: 0, bottom: 0, width: 32, backgroundColor: colors.wallStripe },
+  roomLedge: { height: 12, backgroundColor: '#e9b97a', borderTopWidth: 4, borderBottomWidth: 4, borderColor: colors.ink },
+  roomPlate: { paddingVertical: 8, paddingHorizontal: 10 },
+  roomPlus: { fontFamily: fonts.label, fontSize: 28, lineHeight: 32, color: colors.ink },
+  roomName: { fontFamily: fonts.label, fontSize: 12, color: colors.ink },
+  roomSub: { fontFamily: fonts.body, fontSize: 18, color: colors.muted },
+  roomSubLive: { color: '#1f6b45' },
   unreadDot: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    top: -7,
+    right: -7,
     width: 14,
     height: 14,
-    borderRadius: 7,
-    borderWidth: 2.5,
+    borderWidth: 3,
     borderColor: colors.ink,
     backgroundColor: colors.coral,
   },

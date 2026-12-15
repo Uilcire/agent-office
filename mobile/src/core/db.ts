@@ -5,7 +5,6 @@ import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import type {
-  AvatarConfig,
   Bot,
   BotInput,
   Effort,
@@ -16,6 +15,7 @@ import type {
   Room,
   Settings,
 } from '../../../shared/types';
+import { normalizeAvatar } from '../../../shared/avatar';
 import { uuid } from './id';
 
 // Each entry upgrades the database by one version. Never edit an entry that
@@ -256,7 +256,7 @@ function toBot(row: BotRow, lastMessage: MessagePreview | null = null): Bot {
     name: row.name,
     role: row.role,
     personality: row.personality,
-    avatar: JSON.parse(row.avatar) as AvatarConfig,
+    avatar: normalizeAvatar(JSON.parse(row.avatar), row.id),
     providerId: row.provider_id,
     model: row.model,
     effort: row.effort as Effort,

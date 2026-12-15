@@ -20,16 +20,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from '../../../shared/types';
+import { type Bot, type Message, type Provider, type Room } from '../../../shared/types';
 import { useFeedback, useFeedbackScreen } from '../feedback';
-import { Avatar } from '../pixel/character';
+import { Avatar, breedName } from '../pixel/character';
+import { PlantArt, WindowArt } from '../pixel/props';
+import { PixelCanvas } from '../pixel/sprite';
+import { DeskArt, moodFor } from './OfficeScreen';
 import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
 import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon, SendIcon, StopIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
 import { DictationButton, type DictationNote } from '../ui/DictationButton';
-import { ROOM_SCENE_WIDTH, RoomScene } from '../ui/RoomScene';
-import { colors, LINE, ui } from '../ui/theme';
+import { RoomScene, roomSceneWidth } from '../ui/RoomScene';
+import { colors, fonts, LINE, ui } from '../ui/theme';
 
 const NOTE_LABELS: Record<NonNullable<Message['note']>, string> = {
   stopped: 'Stopped early',
@@ -39,6 +42,8 @@ const NOTE_LABELS: Record<NonNullable<Message['note']>, string> = {
 };
 
 const DM_STARTERS = ['Introduce yourself', 'What can you help me with?', 'What should I ask you first?'];
+/** Quick replies offered under a conversation that has started. */
+const DM_QUICK = ['Shorter', 'Tell me more', 'Why does that work?'];
 const ROOM_STARTERS = [
   'Everyone, introduce yourselves in one line',
   'What should we work on today?',
@@ -59,6 +64,22 @@ function timeLabel(timestamp: number): string {
 }
 
 /** A reply, finished or still being written. In a room it carries the author's name. */
+/** Three pixel dots that light up in turn. */
+function TypingDots() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((current) => (current + 1) % 3), 300);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <View style={[styles.bubble, styles.botBubble, styles.typingBubble]}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.typingDot, i !== step && { opacity: 0.3 }]} />
+      ))}
+    </View>
+  );
+}
+
 function BotRow({
   author,
   showName,
@@ -72,13 +93,22 @@ function BotRow({
   /** The saved message, once the reply is finished. */
   message: Message | null;
 }) {
+  if (!text && !message) {
+    // Nothing written yet: a typing indicator rather than an empty bubble.
+    return (
+      <View style={styles.typingRow} accessibilityRole="text">
+        <TypingDots />
+        <Text style={styles.typingText}>{author?.name ?? 'A teammate'} is typing</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.botRow}>
-      {author ? <Avatar config={author.avatar} size={32} /> : <View style={styles.goneAvatar} />}
+      {author ? <Avatar config={author.avatar} size={44} /> : <View style={styles.goneAvatar} />}
       <View style={styles.botBody}>
         {showName && <Text style={styles.author}>{author?.name ?? 'Former teammate'}</Text>}
         <View style={[styles.bubble, styles.botBubble]}>
-          {text ? <Markdown text={text} /> : <Text style={styles.dots}>● ● ●</Text>}
+          <Markdown text={text} />
         </View>
         {message && (
           <Text style={styles.meta}>
@@ -222,14 +252,11 @@ export function ChatScreen({
   const speaker = turn?.authorId ? (bots.find((bot) => bot.id === turn.authorId) ?? null) : null;
   const demoCount = members.filter((bot) => bot.providerId === null).length;
 
-  let subtitle: string;
-  if (isRoom) {
-    subtitle = members.length === 0 ? 'Nobody here yet' : members.map((bot) => bot.name).join(', ');
-  } else {
-    const provider = providers.find((p) => p.id === chat.bot.providerId);
-    const model = CLAUDE_MODELS.find((m) => m.id === chat.bot.model)?.label.replace('Claude ', '') ?? chat.bot.model;
-    subtitle = `${chat.bot.role} · ${provider ? model : 'Demo mode'}`;
-  }
+  const subtitle = isRoom
+    ? members.length === 0
+      ? 'Nobody here yet'
+      : members.map((bot) => bot.name).join(', ')
+    : `${chat.bot.role} · ${breedName(chat.bot.avatar.breed)}`;
 
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
@@ -267,7 +294,7 @@ export function ChatScreen({
   const placeholder = isRoom ? 'Message the room, or @name' : `Message ${title}`;
   // The table scene, in whole points per pixel. It stays narrower than a phone
   // screen so that it leaves most of the height to the messages.
-  const sceneScale = Math.max(2, Math.min(3, Math.floor(width / ROOM_SCENE_WIDTH)));
+  const sceneScale = Math.max(1, Math.min(3, Math.floor(width / roomSceneWidth(members.length))));
 
   return (
     <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
@@ -276,7 +303,6 @@ export function ChatScreen({
         <IconButton onPress={leave} label="Back">
           <BackIcon />
         </IconButton>
-        {!isRoom && <Avatar config={chat.bot.avatar} size={32} />}
         <View style={styles.title}>
           <Text style={styles.titleName} numberOfLines={1}>
             {title}
@@ -295,6 +321,30 @@ export function ChatScreen({
           <Text style={styles.feedbackText}>Feedback</Text>
         </Pressable>
       </View>
+
+      {!isRoom && !keyboardOpen && (
+        <View style={styles.strip} pointerEvents="none">
+          <View style={styles.stripWall}>
+            {Array.from({ length: Math.ceil(width / 64) }, (_, i) => (
+              <View key={i} style={styles.stripStripe} />
+            ))}
+          </View>
+          <View style={styles.stripLedge} />
+          <View style={styles.stripWindow}>
+            <PixelCanvas width={30} height={24} scale={2}>
+              <WindowArt hour={new Date().getHours()} />
+            </PixelCanvas>
+          </View>
+          <View style={styles.stripPlant}>
+            <PixelCanvas width={16} height={26} scale={2}>
+              <PlantArt />
+            </PixelCanvas>
+          </View>
+          <View style={styles.stripDesk}>
+            <DeskArt bot={chat.bot} busy={busy} scale={3} mood={busy ? 'happy' : moodFor(false, new Date().getHours())} />
+          </View>
+        </View>
+      )}
 
       {isRoom && sceneShown && (
         <View style={styles.stage}>
@@ -361,7 +411,7 @@ export function ChatScreen({
 
         {empty && (
           <View style={styles.empty}>
-            {!isRoom && <Avatar config={chat.bot.avatar} size={96} />}
+            {!isRoom && <Avatar config={chat.bot.avatar} size={88} />}
             <Text style={ui.h2}>{isRoom ? 'The room is ready' : `Say hi to ${title}`}</Text>
             <Text style={[ui.muted, { textAlign: 'center' }]}>
               {isRoom
@@ -407,9 +457,17 @@ export function ChatScreen({
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
-      {isRoom && hasMessages && !busy && members.length > 0 && (
+      {hasMessages && !busy && members.length > 0 && (
         <View style={styles.actions}>
-          <Chip label="Let them keep talking" icon={<PlayIcon size={14} />} onPress={keepGoing} />
+          {isRoom ? (
+            <Chip label="Let them keep talking" icon={<PlayIcon size={14} />} onPress={keepGoing} />
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
+              {DM_QUICK.map((reply) => (
+                <Chip key={reply} label={reply} onPress={() => void submit(reply)} />
+              ))}
+            </ScrollView>
+          )}
         </View>
       )}
 
@@ -474,17 +532,16 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.ink,
   },
   title: { flex: 1, marginLeft: 4 },
-  titleName: { fontSize: 17, fontWeight: '900', color: colors.ink },
-  titleSub: { fontSize: 12.5, color: colors.muted },
+  titleName: { fontFamily: fonts.label, fontSize: 12, color: colors.ink },
+  titleSub: { fontFamily: fonts.body, fontSize: 16, color: colors.muted },
   feedback: {
     paddingVertical: 5,
     paddingHorizontal: 9,
-    borderRadius: 14,
     backgroundColor: colors.ink,
     marginLeft: 2,
     marginRight: 4,
   },
-  feedbackText: { color: colors.white, fontSize: 12, fontWeight: '700' },
+  feedbackText: { color: colors.white, fontFamily: fonts.body, fontSize: 16, },
   stage: { alignItems: 'center', backgroundColor: '#a9bfd6', borderBottomWidth: LINE, borderBottomColor: colors.ink },
   stageWall: { position: 'absolute', top: 0, left: 0, right: 0 },
   stageBar: {
@@ -497,19 +554,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: LINE,
     borderBottomColor: colors.ink,
   },
-  stageBarText: { fontSize: 12.5, fontWeight: '800', color: colors.muted },
+  stageBarText: { fontFamily: fonts.label, fontSize: 9, color: colors.muted },
   banner: { backgroundColor: colors.yellow, paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.ink },
-  bannerText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  bannerText: { fontFamily: fonts.body, fontSize: 17, color: colors.ink },
   scroll: { padding: 14, gap: 12, flexGrow: 1 },
   status: { textAlign: 'center', color: colors.muted, marginTop: 20 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 24, paddingHorizontal: 12 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 },
-  notice: { textAlign: 'center', fontSize: 13, color: colors.muted, fontStyle: 'italic' },
+  notice: { textAlign: 'center', fontFamily: fonts.body, fontSize: 17, color: colors.muted },
   userRow: { alignItems: 'flex-end', gap: 3, marginLeft: 44 },
   botRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginRight: 24 },
   botBody: { flex: 1, alignItems: 'flex-start', gap: 3 },
-  author: { fontSize: 12.5, fontWeight: '800', color: colors.ink },
-  goneAvatar: { width: 36, height: 36, borderRadius: 4, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.sand },
+  author: { fontFamily: fonts.label, fontSize: 9, color: colors.ink },
+  goneAvatar: { width: 44, height: 44, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.sand },
   bubble: {
     paddingVertical: 9,
     paddingHorizontal: 13,
@@ -521,23 +578,32 @@ const styles = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 0,
   },
-  botBubble: { backgroundColor: colors.white, borderRadius: 16, borderBottomLeftRadius: 4 },
-  userBubble: { backgroundColor: colors.coral, borderRadius: 16, borderBottomRightRadius: 4 },
-  userText: { fontSize: 15.5, lineHeight: 22, color: colors.ink },
-  dots: { fontSize: 10, letterSpacing: 2, color: colors.muted, paddingVertical: 4 },
-  meta: { fontSize: 11.5, color: colors.muted },
+  botBubble: { backgroundColor: colors.white },
+  userBubble: { backgroundColor: colors.coralSoft },
+  userText: { fontFamily: fonts.body, fontSize: 20, lineHeight: 23, color: colors.ink },
+  typingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 4 },
+  typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12 },
+  typingDot: { width: 6, height: 6, backgroundColor: colors.ink },
+  typingText: { fontFamily: fonts.body, fontSize: 19, color: colors.muted },
+  strip: { height: 104, overflow: 'hidden', backgroundColor: colors.floor, borderBottomWidth: LINE, borderBottomColor: colors.ink },
+  stripWall: { position: 'absolute', top: 0, left: 0, right: 0, height: 56, flexDirection: 'row', backgroundColor: colors.wall },
+  stripStripe: { width: 32, marginLeft: 32, backgroundColor: colors.wallStripe },
+  stripLedge: { position: 'absolute', top: 56, left: 0, right: 0, height: 20, backgroundColor: colors.baseboard, borderTopWidth: 4, borderBottomWidth: 4, borderColor: colors.ink },
+  stripWindow: { position: 'absolute', left: 16, top: -6 },
+  stripPlant: { position: 'absolute', right: 20, bottom: 4 },
+  stripDesk: { position: 'absolute', left: '50%', bottom: -22, marginLeft: -60 },
+  meta: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   error: {
     color: colors.red,
-    fontWeight: '700',
-    fontSize: 14,
+    fontFamily: fonts.body, fontSize: 18,
     backgroundColor: '#fde4e1',
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: colors.red,
-    borderRadius: 10,
     padding: 10,
     overflow: 'hidden',
   },
   actions: { alignItems: 'center', paddingVertical: 8 },
+  quick: { gap: 8, paddingHorizontal: 12 },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -554,18 +620,16 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderWidth: LINE,
     borderColor: colors.ink,
-    borderRadius: 14,
     backgroundColor: colors.white,
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 10,
-    fontSize: 16,
+    fontFamily: fonts.body, fontSize: 21,
     color: colors.ink,
   },
   send: {
     width: 44,
     height: 44,
-    borderRadius: 14,
     borderWidth: LINE,
     borderColor: colors.ink,
     backgroundColor: colors.coral,
@@ -580,7 +644,6 @@ const styles = StyleSheet.create({
     borderTopWidth: LINE,
     borderTopColor: colors.ink,
     color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.body, fontSize: 17,
   },
 });

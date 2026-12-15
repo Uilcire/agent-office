@@ -8,7 +8,7 @@ import { LIMITS, type Bot, type Room, type RoomInput } from '../../../shared/typ
 import { ApiError } from '../core/engine';
 import { Avatar } from '../pixel/character';
 import { Button, Chip, Field, Input, Sheet } from '../ui/controls';
-import { colors, LINE, ui } from '../ui/theme';
+import { colors, fonts, LINE, ui } from '../ui/theme';
 
 const NAME_IDEAS = ['War Room', 'Brainstorm', 'Stand-up', 'Think Tank', "Writers' Room", 'Lab'];
 
@@ -98,7 +98,7 @@ export function RoomForm({
                 onPress={() => toggle(bot.id)}
                 style={[styles.member, on && styles.memberOn, !on && full && { opacity: 0.45 }]}
               >
-                <Avatar config={bot.avatar} size={48} />
+                <Avatar config={bot.avatar} size={44} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.memberName} numberOfLines={1}>
                     {bot.name}
@@ -133,20 +133,18 @@ const styles = StyleSheet.create({
     padding: 8,
     borderWidth: LINE,
     borderColor: colors.ink,
-    borderRadius: 14,
     backgroundColor: colors.white,
   },
   memberOn: { backgroundColor: '#fff4d6' },
-  memberName: { fontSize: 15.5, fontWeight: '800', color: colors.ink },
+  memberName: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
   seat: {
     width: 28,
     height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: colors.ink,
     backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  seatText: { fontWeight: '900', color: colors.ink },
+  seatText: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
 });

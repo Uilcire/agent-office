@@ -10,7 +10,7 @@ import { Avatar } from '../pixel/character';
 import type { Turn } from '../store';
 import { Button } from '../ui/controls';
 import { PlusIcon, TeamIcon } from '../ui/Icons';
-import { colors, LINE, ui } from '../ui/theme';
+import { colors, fonts, LINE, ui } from '../ui/theme';
 
 function shortTime(timestamp: number): string {
   const date = new Date(timestamp);
@@ -112,20 +112,20 @@ export function ChatListScreen({
                   {row.faces.length === 0 ? (
                     <TeamIcon size={24} />
                   ) : row.faces.length === 1 ? (
-                    <Avatar config={row.faces[0].avatar} size={48} />
+                    <Avatar config={row.faces[0].avatar} size={44} />
                   ) : (
                     <>
                       <View style={styles.faceBack}>
-                        <Avatar config={row.faces[1].avatar} size={32} />
+                        <Avatar config={row.faces[1].avatar} size={33} />
                       </View>
                       <View style={styles.faceFront}>
-                        <Avatar config={row.faces[0].avatar} size={32} />
+                        <Avatar config={row.faces[0].avatar} size={33} />
                       </View>
                     </>
                   )}
                 </View>
               ) : (
-                <Avatar config={row.faces[0].avatar} size={48} />
+                <Avatar config={row.faces[0].avatar} size={44} />
               )}
               <View style={styles.text}>
                 <View style={styles.top}>
@@ -175,27 +175,24 @@ const styles = StyleSheet.create({
   faceFront: { position: 'absolute', bottom: 0, left: 0 },
   text: { flex: 1, gap: 3 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  name: { fontSize: 16, fontWeight: '800', color: colors.ink, flexShrink: 1 },
+  name: { fontFamily: fonts.label, fontSize: 12, color: colors.ink, flexShrink: 1 },
   tag: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontFamily: fonts.label, fontSize: 8,
     color: colors.ink,
     backgroundColor: colors.yellow,
-    borderWidth: 1.5,
+    borderWidth: 3,
     borderColor: colors.ink,
-    borderRadius: 6,
     paddingHorizontal: 5,
     paddingVertical: 1,
     overflow: 'hidden',
   },
-  time: { fontSize: 12, color: colors.muted },
-  preview: { fontSize: 14, color: colors.muted },
+  time: { fontFamily: fonts.body, fontSize: 16, color: colors.muted },
+  preview: { fontFamily: fonts.body, fontSize: 18, color: colors.muted },
   typing: { fontStyle: 'italic', color: colors.teal },
   unreadDot: {
     width: 14,
     height: 14,
-    borderRadius: 7,
-    borderWidth: 2.5,
+    borderWidth: 3,
     borderColor: colors.ink,
     backgroundColor: colors.coral,
   },

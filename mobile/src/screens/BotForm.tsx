@@ -16,12 +16,11 @@ import {
   type Effort,
   type Provider,
 } from '../../../shared/types';
-import { ACCESSORIES, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_TONES, randomAvatar } from '../core/avatar';
+import { randomAvatar } from '../core/avatar';
 import { ApiError, api } from '../core/engine';
-import { Avatar } from '../pixel/character';
-import { Button, Chip, Field, IconButton, Input, OptionList, Segmented, Sheet } from '../ui/controls';
-import { ChevronLeft, ChevronRight, DiceIcon } from '../ui/Icons';
-import { colors, ui } from '../ui/theme';
+import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/CatLook';
+import { Button, Chip, Field, Input, OptionList, Segmented, Sheet } from '../ui/controls';
+import { colors, fonts, ui } from '../ui/theme';
 
 const PRESETS: { label: string; name: string; role: string; personality: string }[] = [
   {
@@ -67,43 +66,6 @@ const PRESETS: { label: string; name: string; role: string; personality: string 
       'You are a calm senior engineer. Help me debug by asking what I expected and what actually happened, then narrow down the cause step by step. Show code when it helps.',
   },
 ];
-
-function Swatches({ label, list, value, onChange }: { label: string; list: string[]; value: number; onChange: (index: number) => void }) {
-  return (
-    <View style={styles.lookRow}>
-      <Text style={styles.lookLabel}>{label}</Text>
-      <View style={styles.swatches}>
-        {list.map((color, index) => (
-          <Pressable
-            key={color}
-            accessibilityLabel={`${label} ${index + 1}`}
-            onPress={() => onChange(index)}
-            hitSlop={3}
-            style={[styles.swatch, { backgroundColor: color }, index === value && styles.swatchOn]}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function Stepper({ label, options, value, onChange }: { label: string; options: string[]; value: number; onChange: (index: number) => void }) {
-  const step = (by: number) => onChange((value + by + options.length) % options.length);
-  return (
-    <View style={styles.lookRow}>
-      <Text style={styles.lookLabel}>{label}</Text>
-      <View style={styles.stepper}>
-        <IconButton onPress={() => step(-1)} label={`Previous ${label.toLowerCase()}`}>
-          <ChevronLeft size={18} />
-        </IconButton>
-        <Text style={styles.stepperText}>{options[value % options.length]}</Text>
-        <IconButton onPress={() => step(1)} label={`Next ${label.toLowerCase()}`}>
-          <ChevronRight size={18} />
-        </IconButton>
-      </View>
-    </View>
-  );
-}
 
 export function BotForm({
   bot,
@@ -166,7 +128,6 @@ export function BotForm({
     }
   };
 
-  const look = (part: Partial<AvatarConfig>) => setAvatar((current) => ({ ...current, ...part }));
   const ready = name.trim() !== '' && role.trim() !== '' && (provider === null || model.trim() !== '');
 
   const submit = async () => {
@@ -208,6 +169,11 @@ export function BotForm({
         </>
       }
     >
+      <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? 'On the team' : 'Now hiring'} />
+      <SurpriseButton onShuffle={() => setAvatar((current) => shuffled(current))} />
+      <LookPickers look={avatar} onChange={setAvatar} />
+      <View style={styles.rule} />
+
       {!bot && (
         <Field label="Start from a template (optional)">
           <View style={styles.chips}>
@@ -226,20 +192,6 @@ export function BotForm({
           </View>
         </Field>
       )}
-
-      <View style={styles.look}>
-        <View style={styles.lookPreview}>
-          <Avatar config={avatar} size={96} />
-          <Button small label="Shuffle" icon={<DiceIcon size={16} />} onPress={() => setAvatar(randomAvatar())} />
-        </View>
-        <View style={styles.lookControls}>
-          <Swatches label="Skin" list={SKIN_TONES} value={avatar.skin} onChange={(skin) => look({ skin })} />
-          <Stepper label="Hair" options={HAIR_STYLES} value={avatar.hairStyle} onChange={(hairStyle) => look({ hairStyle })} />
-          <Swatches label="Hair color" list={HAIR_COLORS} value={avatar.hairColor} onChange={(hairColor) => look({ hairColor })} />
-          <Swatches label="Shirt" list={SHIRT_COLORS} value={avatar.shirt} onChange={(shirt) => look({ shirt })} />
-          <Stepper label="Extra" options={ACCESSORIES} value={avatar.accessory} onChange={(accessory) => look({ accessory })} />
-        </View>
-      </View>
 
       <Field label="Name">
         <Input value={name} maxLength={LIMITS.name} placeholder="e.g. Mira" onChangeText={setName} autoCorrect={false} />
@@ -317,23 +269,6 @@ export function BotForm({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  look: {
-    flexDirection: 'row',
-    gap: 14,
-    padding: 12,
-    borderWidth: 2.5,
-    borderColor: colors.ink,
-    borderRadius: 16,
-    backgroundColor: colors.card,
-  },
-  lookPreview: { alignItems: 'center', gap: 12 },
-  lookControls: { flex: 1, gap: 8 },
-  lookRow: { gap: 4 },
-  lookLabel: { fontSize: 12, fontWeight: '800', color: colors.muted },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  swatch: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.ink },
-  swatchOn: { borderWidth: 4, transform: [{ scale: 1.12 }] },
-  stepper: { flexDirection: 'row', alignItems: 'center' },
-  stepperText: { flex: 1, textAlign: 'center', fontWeight: '800', color: colors.ink },
+  rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 },
   link: { color: colors.blue, fontWeight: '800', textDecorationLine: 'underline' },
 });
