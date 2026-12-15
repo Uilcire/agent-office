@@ -12,6 +12,7 @@ import type {
   MessagePreview,
   Provider,
   ProviderKind,
+  Resume,
   Room,
   Settings,
 } from '../../../shared/types';
@@ -62,6 +63,8 @@ const MIGRATIONS: string[] = [
      seat INTEGER NOT NULL,
      PRIMARY KEY (room_id, bot_id)
    );`,
+  // 2: the resume HR writes when a cat is adopted (the web app's third migration).
+  `ALTER TABLE bots ADD COLUMN resume TEXT;`,
 ];
 
 const KEY_SCHEMA = 'schema_version';
@@ -108,6 +111,15 @@ async function setSettingIn(db: SQLiteDatabase, key: string, value: string): Pro
 }
 
 // ---------- settings ----------
+
+/** A small value kept between app launches, such as the adoption chat with HR. Null if never saved. */
+export async function getStored(key: string): Promise<string | null> {
+  return getSettingIn(await database(), `store:${key}`);
+}
+
+export async function setStored(key: string, value: string): Promise<void> {
+  await setSettingIn(await database(), `store:${key}`, value);
+}
 
 export async function saveOfficeName(name: string): Promise<void> {
   await setSettingIn(await database(), KEY_OFFICE, name);
@@ -247,6 +259,7 @@ interface BotRow {
   provider_id: string | null;
   model: string;
   effort: string;
+  resume: string | null;
   created_at: number;
 }
 
@@ -260,6 +273,7 @@ function toBot(row: BotRow, lastMessage: MessagePreview | null = null): Bot {
     providerId: row.provider_id,
     model: row.model,
     effort: row.effort as Effort,
+    resume: row.resume ? (JSON.parse(row.resume) as Resume) : null,
     createdAt: row.created_at,
     lastMessage,
   };
@@ -282,10 +296,11 @@ export async function createBot(input: BotInput): Promise<Bot> {
     provider_id: input.providerId,
     model: input.model,
     effort: input.effort,
+    resume: input.resume ? JSON.stringify(input.resume) : null,
     created_at: Date.now(),
   };
   await db.runAsync(
-    'INSERT INTO bots (id, name, role, personality, avatar, provider_id, model, effort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO bots (id, name, role, personality, avatar, provider_id, model, effort, resume, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     row.id,
     row.name,
     row.role,
@@ -294,6 +309,7 @@ export async function createBot(input: BotInput): Promise<Bot> {
     row.provider_id,
     row.model,
     row.effort,
+    row.resume,
     row.created_at,
   );
   return toBot(row);
@@ -302,7 +318,7 @@ export async function createBot(input: BotInput): Promise<Bot> {
 export async function updateBot(id: string, input: BotInput): Promise<void> {
   const db = await database();
   await db.runAsync(
-    'UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, provider_id = ?, model = ?, effort = ? WHERE id = ?',
+    'UPDATE bots SET name = ?, role = ?, personality = ?, avatar = ?, provider_id = ?, model = ?, effort = ?, resume = ? WHERE id = ?',
     input.name,
     input.role,
     input.personality,
@@ -310,6 +326,7 @@ export async function updateBot(id: string, input: BotInput): Promise<void> {
     input.providerId,
     input.model,
     input.effort,
+    input.resume ? JSON.stringify(input.resume) : null,
     id,
   );
 }

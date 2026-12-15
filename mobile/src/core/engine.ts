@@ -6,6 +6,9 @@ import {
   EFFORTS,
   LIMITS,
   type AppState,
+  type HrRequest,
+  type HrStreamEvent,
+  type HrTurn,
   type Bot,
   type BotInput,
   type Message,
@@ -35,6 +38,7 @@ import {
   type AskFloor,
 } from './conversation';
 import * as db from './db';
+import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from './hr';
 import { uuid } from './id';
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
 
@@ -73,6 +77,7 @@ async function checkBotInput(b: BotInput): Promise<BotInput> {
     providerId,
     model: text(b.model, 'Model', LIMITS.model, providerId !== null),
     effort: effort.id,
+    resume: parseResume(b.resume),
   };
 }
 
@@ -357,4 +362,64 @@ async function floorAsker(
     }
     return undefined;
   };
+}
+
+// ---------- adoption through HR ----------
+
+function checkHrTurns(value: HrTurn[]): HrTurn[] {
+  if (!Array.isArray(value) || value.length === 0) throw new ApiError('Tell HR about the cat you need.');
+  if (value.length > LIMITS.hrTurns) {
+    throw new ApiError('This adoption chat has grown too long. Start over with HR and sum up what you need.');
+  }
+  const turns: HrTurn[] = [];
+  for (const entry of value) {
+    if (entry.role !== 'user' && entry.role !== 'assistant') throw new ApiError('The adoption chat could not be read.');
+    const content = text(entry.content, 'Message', LIMITS.message, false);
+    if (content === '') continue;
+    // Providers want the two sides to alternate, so join neighbours from the same side.
+    const last = turns[turns.length - 1];
+    if (last && last.role === entry.role) last.content += `\n\n${content}`;
+    else turns.push({ role: entry.role, content });
+  }
+  if (turns[0]?.role === 'assistant') turns.shift();
+  if (turns.length === 0 || turns[turns.length - 1].role !== 'user') throw new ApiError('Tell HR about the cat you need.');
+  return turns;
+}
+
+/**
+ * Ask HR for its next message in the adoption chat, the same way the web
+ * server's POST /api/hr/messages does, and report it through `onEvent`.
+ * Rejects with an ApiError if the request cannot be made at all.
+ */
+export async function sendToHr(request: HrRequest, signal: AbortSignal, onEvent: (event: HrStreamEvent) => void): Promise<void> {
+  const { turns, provider, model, officeName, bots } = await guard(async () => {
+    const turns = checkHrTurns(request.turns);
+    const provider = await db.getProviderSecret(request.providerId);
+    if (!provider) throw new ApiError('HR needs an AI provider to think with. Pick one for HR.');
+    const model = text(request.model, 'Model', LIMITS.model);
+    const [office, settings] = [await db.loadOffice(), await db.getSettings()];
+    return { turns, provider, model, officeName: settings.officeName, bots: office.bots };
+  });
+  try {
+    const result = await streamCompletion({
+      provider,
+      model,
+      effort: 'medium',
+      system: hrSystemPrompt(officeName, bots),
+      turns,
+      signal,
+      onText: hideCandidate((delta) => onEvent({ type: 'delta', text: delta })),
+    });
+    const reply = splitReply(result.text);
+    if (reply.candidate) onEvent({ type: 'candidate', candidate: reply.candidate });
+    const lost = reply.broken && result.note !== 'stopped';
+    onEvent({
+      type: 'done',
+      text: lost ? `${reply.text}\n\n(The profile did not come through in one piece. Ask me to write it up again.)`.trim() : reply.text,
+      note: result.note,
+    });
+  } catch (err) {
+    console.warn('HR reply failed:', err instanceof Error ? err.message : err);
+    onEvent({ type: 'error', message: describeError(err, provider.name) });
+  }
 }

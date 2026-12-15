@@ -14,6 +14,7 @@ The web app (`../src`, `../worker`) needs a server. The phone app does not: the 
 | `worker/speech.ts` + `src/components/DictationButton.tsx` | `src/core/speech.ts` + `src/ui/DictationButton.tsx` | Dictation. Speech backends are listed in `../shared/speech.ts`. The phone records WAV with expo-audio (iOS only). |
 | `worker/conversation.ts`, `src/avatar.ts` | `src/core/conversation.ts`, `src/core/avatar.ts` | Copies. Keep them in step. |
 | `src/store.ts` | `src/store.ts` | Same hook, imports the engine. |
+| `worker/hr.ts`, `src/hr.ts`, `src/components/HrPane.tsx` | `src/core/hr.ts`, `src/hr.ts`, `src/screens/HrScreen.tsx` | Adoption through Harper, the HR cat. `core/hr.ts` is a copy of `worker/hr.ts`; the chat is kept in the settings table instead of localStorage. |
 | `src/pixel/*`, `src/components/*` | `src/pixel/*`, `src/ui/*`, `src/screens/*` | Same drawings in react-native-svg; screens rebuilt with React Native views. Teammates are pixel cats (`src/pixel/character.tsx`); old person avatars are converted by `../shared/avatar.ts`. |
 | `src/components/CatLook.tsx` | `src/ui/CatLook.tsx` | The look preview, Surprise me and pickers on the hire sheet. |
 | VT323 and Silkscreen from @fontsource | `fonts` in `src/ui/theme.ts`, loaded with `useFonts` in `App.tsx` | Body text in `fonts.body` (VT323), labels, headings and buttons in `fonts.label` (Silkscreen). Square corners, 3pt ink borders. |

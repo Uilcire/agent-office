@@ -7,14 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Bot, Room } from '../../../shared/types';
 import { useFeedbackScreen } from '../feedback';
+import { HR_BOT } from '../hr';
 import { Cat, CatSprite, type CatMood } from '../pixel/character';
 import {
-  BookcaseArt,
-  CoffeeArt,
-  CoolerArt,
+  CatBedArt,
+  CatGrassArt,
+  CatTreeArt,
   DeskItemArt,
   LaptopArt,
-  PlantArt,
+  FoodBowlsArt,
+  ScratchPostArt,
   TalkBubbleArt,
   WindowArt,
 } from '../pixel/props';
@@ -54,7 +56,7 @@ export function DeskArt({
       {/* chair */}
       <Box x={8} y={13} w={24} h={12} fill={bot ? '#7a6f8a' : '#b3abbf'} />
       {bot ? (
-        <Cat config={bot.avatar} crop="seated" mood={mood} x={6} y={0} />
+        <Cat config={bot.avatar} crop="seated" mood={mood} x={6} y={0} idle />
       ) : (
         <>
           <Box x={16} y={8} w={8} h={8} fill="#fffaf0" />
@@ -83,7 +85,10 @@ function Desk({
   role,
   onPress,
   mood = 'awake',
+  label,
 }: {
+  /** What a screen reader says for the desk; a chat with the teammate by default. */
+  label?: string;
   bot: Bot | null;
   scale: number;
   busy?: boolean;
@@ -97,7 +102,7 @@ function Desk({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={bot ? `Chat with ${name}, ${role}` : 'Hire a teammate'}
+      accessibilityLabel={label ?? (bot ? `Chat with ${name}, ${role}` : 'Adopt a teammate')}
       style={({ pressed }) => [{ width: DESK_W * scale, height: DESK_H * scale }, pressed && { transform: [{ translateY: 2 }] }]}
     >
       <DeskArt bot={bot} busy={busy} scale={scale} mood={mood} />
@@ -131,7 +136,10 @@ export function OfficeScreen({
   onOpenChat,
   onHire,
   onNewRoom,
+  hrBusy,
 }: {
+  /** True while Harper, the HR cat, is writing in the adoption chat. */
+  hrBusy: boolean;
   officeName: string;
   bots: Bot[];
   rooms: Room[];
@@ -176,7 +184,7 @@ export function OfficeScreen({
               {officeName}
             </Text>
             <Text style={styles.boardSub}>
-              {bots.length === 0 ? 'Now hiring' : `${bots.length} teammate${bots.length === 1 ? '' : 's'}`} · {clock}
+              {bots.length === 0 ? 'Now adopting' : `${bots.length} teammate${bots.length === 1 ? '' : 's'}`} · {clock}
             </Text>
           </View>
           <PixelCanvas width={30} height={24} scale={wallScale}>
@@ -189,20 +197,34 @@ export function OfficeScreen({
       <View style={styles.floor}>
         <View style={styles.furniture} pointerEvents="none">
           <PixelCanvas width={16} height={26} scale={3}>
-            <PlantArt />
+            <CatGrassArt />
           </PixelCanvas>
           <PixelCanvas width={22} height={28} scale={3}>
-            <BookcaseArt />
+            <CatTreeArt />
+          </PixelCanvas>
+          <PixelCanvas width={24} height={12} scale={3}>
+            <CatBedArt />
           </PixelCanvas>
           <PixelCanvas width={26} height={24} scale={3}>
-            <CoffeeArt />
+            <FoodBowlsArt />
           </PixelCanvas>
           <PixelCanvas width={14} height={28} scale={3}>
-            <CoolerArt />
+            <ScratchPostArt />
           </PixelCanvas>
         </View>
 
         <View style={styles.rug}>
+          {/* Harper, the HR cat, has the first desk and runs adoptions. */}
+          <Desk
+            bot={HR_BOT}
+            scale={deskScale}
+            busy={hrBusy}
+            mood={moodFor(hrBusy, hour)}
+            name={HR_BOT.name}
+            role={HR_BOT.role}
+            label={`Adopt through ${HR_BOT.name}, the HR cat`}
+            onPress={onHire}
+          />
           {bots.map((bot) => {
             const typing = typingBots.has(bot.id);
             const fresh = Boolean(unread[bot.id]) && bot.lastMessage?.sender === 'bot';
@@ -223,9 +245,9 @@ export function OfficeScreen({
           <Desk
             bot={null}
             scale={deskScale}
-            bubble={bots.length === 0 ? 'This desk is free. Hire your first teammate!' : null}
-            name="Hire"
-            role="Add a teammate"
+            bubble={bots.length === 0 ? `This desk is free. Ask ${HR_BOT.name} to find a cat for it!` : null}
+            name="Adopt"
+            role="Ask HR for a cat"
             onPress={onHire}
           />
         </View>
