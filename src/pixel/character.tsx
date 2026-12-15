@@ -3,7 +3,10 @@
 // body, tail, coat pattern, face, then any extra it wears. Every row is drawn
 // as its left half and mirrored, and a last pass closes the outline.
 
+import { useEffect, useState } from "react";
+
 import type { AvatarConfig, Breed, CatExtra } from "../../shared/types";
+import { nextIdle, type CatPose } from "../../shared/catIdle";
 import { normalizeAvatar } from "../../shared/avatar";
 import { INK, Pixels, mix, type Grid } from "./sprite";
 
@@ -66,6 +69,15 @@ const FACE: Record<CatMood, Record<number, string>> = {
   happy: { 9: ".......l....", 10: "......l.l..." },
   asleep: { 9: "......l.l...", 10: ".......l...." },
 };
+
+/** Idle poses: eyes shut for a blink or a yawn, and a mouth open wide. */
+const BLINK: Record<number, string> = { 9: "......lll..." };
+const YAWN: Record<string, Record<number, string>> = {
+  std: { 12: "..........kk", 13: "..........kn" },
+  flat: { 11: "..........kk", 12: "..........kn" },
+};
+/** For an ear twitch one ear drops for a moment, to this ear shape. */
+const TWITCH: Record<string, string> = { std: "small", tuft: "small", small: "std", fold: "small", big: "std" };
 
 const SNOUT: Record<string, Record<number, string>> = {
   std: { 11: ".....uu....n", 12: "..........m." },
@@ -169,7 +181,7 @@ const A = OX;
 const Z = OX + 23;
 
 /** The shape of a cat: which pixel gets which key. Depends on breed, mood, extra and crop only. */
-function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): Grid {
+function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop, pose: CatPose): Grid {
   const b = BREED_ART[breed];
   const g: string[][] = Array.from({ length: H }, () => new Array<string>(W).fill("."));
   const face = crop === "face";
@@ -178,9 +190,11 @@ function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): G
   if (!face) {
     // The tail starts one pixel outside the body's lower edge.
     const t = TAIL[b.tail];
-    const tx = OX + 23 - body[8].indexOf("o") + t.x;
+    // A flick swings the tail out and up by a pixel.
+    const flick = pose === "tail" ? 1 : 0;
+    const tx = OX + 23 - body[8].indexOf("o") + t.x + flick;
     t.g.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) if (row[i] !== "." && tx + i < W) g[t.y + j][tx + i] = row[i];
+      for (let i = 0; i < row.length; i++) if (row[i] !== "." && tx + i < W) g[t.y + j - flick][tx + i] = row[i];
     });
   }
 
@@ -193,6 +207,12 @@ function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): G
   };
   [...EARS[b.ears], ...SKULL[b.skull], ...body].forEach((row, y) => mirror(y, row));
   if (crop === "seated") for (const [y, row] of Object.entries(PAWS)) mirror(Number(y), row);
+  if (pose === "ear") {
+    // Only the cat's right ear (on the left of the picture) twitches.
+    EARS[TWITCH[b.ears]].forEach((row, y) => {
+      for (let x = 0; x < 12; x++) g[y][A + x] = row[x];
+    });
+  }
 
   const pat = PATTERNS[b.pat];
   const left = pat.L ?? {};
@@ -217,8 +237,10 @@ function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): G
       }
     }
   };
-  stamp(FACE[mood], true);
+  const shut = pose === "blink" || pose === "yawn";
+  stamp(shut && mood === "awake" ? BLINK : FACE[mood], true);
   stamp(SNOUT[b.snout ?? "std"], true);
+  if (pose === "yawn") stamp(YAWN[b.snout ?? "std"], true);
   stamp(EXTRAS[extra], false);
 
   // Close any gap in the outline.
@@ -238,11 +260,11 @@ function shapeOf(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): G
 
 const shapeCache = new Map<string, Grid>();
 
-function shapeFor(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop): Grid {
-  const key = `${breed}/${mood}/${extra}/${crop}`;
+function shapeFor(breed: Breed, mood: CatMood, extra: CatExtra, crop: CatCrop, pose: CatPose = "none"): Grid {
+  const key = `${breed}/${mood}/${extra}/${crop}/${pose}`;
   let grid = shapeCache.get(key);
   if (!grid) {
-    grid = shapeOf(breed, mood, extra, crop);
+    grid = shapeOf(breed, mood, extra, crop, pose);
     shapeCache.set(key, grid);
   }
   return grid;
@@ -300,22 +322,77 @@ function safe(config: AvatarConfig): AvatarConfig {
   return config && BREED_ART[config.breed] ? config : normalizeAvatar(config, "");
 }
 
-/** The cat, for placing inside a pixel canvas at (x, y). */
+function prefersStillness(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+/**
+ * Now and then, a small idle action (see shared/catIdle.ts) for a cat that is
+ * awake or asleep. A happy cat is busy talking, so it gets none.
+ */
+export function useIdlePose(enabled: boolean, mood: CatMood): CatPose {
+  const [pose, setPose] = useState<CatPose>("none");
+  useEffect(() => {
+    setPose("none");
+    if (!enabled || mood === "happy" || prefersStillness()) return;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const later = (fn: () => void, ms: number) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        fn();
+      }, ms);
+      timers.add(timer);
+    };
+    const schedule = () => {
+      const action = nextIdle(mood === "asleep");
+      let at = action.wait;
+      for (const [frame, ms] of action.frames) {
+        later(() => setPose(frame), at);
+        at += ms;
+      }
+      later(() => {
+        setPose("none");
+        schedule();
+      }, at);
+    };
+    schedule();
+    return () => timers.forEach(clearTimeout);
+  }, [enabled, mood]);
+  return pose;
+}
+
+/** The cat, for placing inside a pixel canvas at (x, y). With `idle`, it blinks, twitches and stretches now and then. */
 export function Cat({
   config,
   mood = "awake",
   crop = "full",
   x = 0,
   y = 0,
+  idle = false,
+  pose: fixed,
 }: {
   config: AvatarConfig;
   mood?: CatMood;
   crop?: CatCrop;
   x?: number;
   y?: number;
+  idle?: boolean;
+  /** Hold one pose instead of the idle ones. */
+  pose?: CatPose;
 }) {
   const look = safe(config);
-  return <Pixels grid={shapeFor(look.breed, mood, look.extra, crop)} palette={paletteFor(look)} x={x} y={y} />;
+  const idlePose = useIdlePose(idle && fixed === undefined, mood);
+  const pose = fixed ?? idlePose;
+  // A stretch: the cat rises a pixel with its eyes shut happily.
+  const stretch = pose === "stretch";
+  return (
+    <Pixels
+      grid={shapeFor(look.breed, stretch ? "happy" : mood, look.extra, crop, stretch ? "none" : pose)}
+      palette={paletteFor(look)}
+      x={x}
+      y={stretch ? y - 1 : y}
+    />
+  );
 }
 
 /** A cat on its own, `px` screen pixels per pixel unit. */

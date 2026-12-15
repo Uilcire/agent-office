@@ -148,6 +148,10 @@ export interface Resume {
   skills: string[];
   /** How they behave and communicate. */
   qualities: string[];
+  /** What they may and may not work with, as agreed in the adoption chat. */
+  access?: string[];
+  /** HR's screening note: how well they fit the role, and anything to watch. */
+  screening?: string;
 }
 
 export interface BotInput {
@@ -225,9 +229,9 @@ export type StreamEvent =
 export const HR_CHAT_ID = "hr";
 export const HR_NAME = "Harper";
 /** What HR says first. The client shows it, and HR is told that it said it. */
-export const HR_GREETING = `Hi, I'm ${HR_NAME} from HR. Tell me who you need on the team: what they should be able to do and what they should be like. I'll ask a few questions, write up a profile, and bring you a candidate.`;
+export const HR_GREETING = `Meow, I'm ${HR_NAME}, the HR cat. I run adoptions here. Tell me about the cat you'd like to bring onto the team: the role, what they should be able to do, what they may and may not have access to, and the expertise they need. I'll ask a few questions, screen a candidate, and bring you their file.`;
 
-/** The teammate HR proposes at the end of a hiring chat. The user confirms before anyone is hired. */
+/** The cat HR proposes at the end of an adoption chat. The user confirms before anyone is adopted. */
 export interface Candidate {
   name: string;
   role: string;

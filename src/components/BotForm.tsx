@@ -156,7 +156,7 @@ export function BotForm({
 
   return (
     <Modal
-      title={bot ? `Edit ${bot.name}` : "Hire a teammate"}
+      title={bot ? `Edit ${bot.name}` : "Adopt a cat"}
       subtitle={bot ? "Change their look, job or brain." : "Pick a cat, give them a desk and a job. They start today."}
       size="wide"
       onClose={onClose}
@@ -172,14 +172,14 @@ export function BotForm({
             Cancel
           </button>
           <button type="submit" form={formId} className="btn btn-primary" disabled={!ready || saving}>
-            {saving ? "Saving…" : bot ? "Save" : "Hire"}
+            {saving ? "Saving…" : bot ? "Save" : "Adopt"}
           </button>
         </>
       }
     >
       <div className="hire-layout">
         <aside className="hire-aside">
-          <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? "On the team" : "Now hiring"} />
+          <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? "On the team" : "Up for adoption"} />
           <SurpriseButton onShuffle={() => setAvatar((current) => shuffled(current))} />
           <StaffBadge look={avatar} name={name.trim()} role={role.trim()} />
         </aside>

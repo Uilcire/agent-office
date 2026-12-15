@@ -201,10 +201,10 @@ export function App() {
             className={`nav-btn${hiring ? " is-on" : ""}`}
             onClick={talkToHr}
             aria-current={hiring ? "page" : undefined}
-            title="Hire"
+            title="Adopt"
           >
             <PlusIcon />
-            <span>Hire</span>
+            <span>Adopt</span>
           </button>,
           button,
         ];

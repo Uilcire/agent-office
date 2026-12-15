@@ -18,11 +18,11 @@ Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open 
 
 A teammate with no provider answers with a canned demo line, so the office and the meeting rooms can be tried before adding a key.
 
-## How hiring works
+## How adoption works
 
-You hire by talking to Harper in HR, who has the first desk. Say who you need, answer a few questions, and Harper writes up a candidate: a name, a job title, a resume (what they can do, their skills, their qualities) and the brief they will work from. Ask for changes until it fits, shuffle or customise the candidate's look if you like, then press Hire on the resume card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
+Every teammate is a cat, and new ones join by adoption. You adopt by talking to Harper, the HR cat, who has the first desk. Describe the role, what the cat should be able to do, what it may and may not have access to, and the expertise it needs. Harper asks a few questions, screens the candidate like HR would, and writes up an adoption file: a name, a job title, a resume (what they can do, their skills, their qualities, their access, and HR's screening note) and the brief they will work from. Ask for changes until it fits, shuffle or customise the cat's look if you like, then press Adopt on the card. Nobody is adopted until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the adoption form yourself" still works.
 
-The hiring chat is kept in the browser, not on the server, and is cleared once you hire.
+The adoption chat is kept in the browser, not on the server, and is cleared once you adopt.
 
 ## How a meeting room works
 

@@ -14,7 +14,7 @@ export function LookPreview({
   look,
   name,
   role,
-  sign = "Now hiring",
+  sign = "Up for adoption",
 }: {
   look: AvatarConfig;
   name: string;

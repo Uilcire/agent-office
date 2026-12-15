@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import type { Bot, Room } from "../../shared/types";
 import { Cat, CatSprite, type CatMood } from "../pixel/character";
 import {
-  BookcaseArt,
-  CoffeeArt,
-  CoolerArt,
+  CatBedArt,
+  CatGrassArt,
+  CatTreeArt,
   DeskItemArt,
+  FoodBowlsArt,
   LaptopArt,
   PictureArt,
-  PlantArt,
+  ScratchPostArt,
   ShelfArt,
   TalkBubbleArt,
   WindowArt,
@@ -53,7 +54,7 @@ export function DeskArt({
       <Box x={8} y={13} w={24} h={12} fill={bot ? "#7a6f8a" : "#b3abbf"} />
       {bot ? (
         <g className={busy ? "px-bob" : mood === "asleep" ? undefined : "px-breathe"}>
-          <Cat config={bot.avatar} mood={mood} crop="seated" x={6} y={0} />
+          <Cat config={bot.avatar} mood={mood} crop="seated" x={6} y={0} idle />
         </g>
       ) : (
         <>
@@ -96,7 +97,7 @@ function Desk({
       type="button"
       className={`desk${selected ? " is-selected" : ""}`}
       onClick={onOpen}
-      aria-label={`${bot === HR_BOT ? "Hire through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : mood === "asleep" ? ", napping" : unread ? ", new reply" : ""}`}
+      aria-label={`${bot === HR_BOT ? "Adopt through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : mood === "asleep" ? ", napping" : unread ? ", new reply" : ""}`}
     >
       <DeskArt bot={bot} busy={typing} mood={mood} />
       {bubble && (
@@ -118,12 +119,12 @@ function EmptyDesk({ onHire, first }: { onHire: () => void; first: boolean }) {
       <DeskArt bot={null} busy={false} />
       {first && (
         <span className="desk-bubble desk-bubble-hint" aria-hidden="true">
-          This desk is free. Ask {HR_BOT.name} in HR to fill it!
+          This desk is free. Ask {HR_BOT.name} to find a cat for it!
         </span>
       )}
       <span className="desk-plate">
-        <span className="desk-name">Hire</span>
-        <span className="desk-role">Ask HR for a teammate</span>
+        <span className="desk-name">Adopt</span>
+        <span className="desk-role">Ask HR for a cat</span>
       </span>
     </button>
   );
@@ -181,7 +182,7 @@ export function OfficeView({
         <div className="wall-item wall-board">
           <span className="wall-board-title">{officeName}</span>
           <span className="wall-board-sub">
-            {bots.length === 0 ? "Now hiring" : `${bots.length} teammate${bots.length === 1 ? "" : "s"}`}
+            {bots.length === 0 ? "Now adopting" : `${bots.length} teammate${bots.length === 1 ? "" : "s"}`}
           </span>
         </div>
         <div className="wall-item wall-clock" aria-hidden="true">
@@ -197,17 +198,20 @@ export function OfficeView({
       <div className="office-baseboard" />
       <div className="office-floor">
         <div className="office-furniture" aria-hidden="true">
-          <PixelCanvas width={16} height={26} className="furniture furniture-plant">
-            <PlantArt />
+          <PixelCanvas width={16} height={26} className="furniture furniture-grass">
+            <CatGrassArt />
           </PixelCanvas>
-          <PixelCanvas width={22} height={28} className="furniture furniture-bookcase">
-            <BookcaseArt />
+          <PixelCanvas width={22} height={28} className="furniture furniture-tree">
+            <CatTreeArt />
           </PixelCanvas>
-          <PixelCanvas width={26} height={24} className="furniture furniture-coffee">
-            <CoffeeArt />
+          <PixelCanvas width={24} height={12} className="furniture furniture-bed">
+            <CatBedArt />
           </PixelCanvas>
-          <PixelCanvas width={14} height={28} className="furniture furniture-cooler">
-            <CoolerArt />
+          <PixelCanvas width={26} height={24} className="furniture furniture-bowls">
+            <FoodBowlsArt />
+          </PixelCanvas>
+          <PixelCanvas width={14} height={28} className="furniture furniture-post">
+            <ScratchPostArt />
           </PixelCanvas>
         </div>
 
