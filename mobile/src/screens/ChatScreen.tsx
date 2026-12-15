@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type Bot, type Message, type Provider, type Room } from '../../../shared/types';
 import { useFeedback, useFeedbackScreen } from '../feedback';
 import { Avatar, breedName } from '../pixel/character';
-import { PlantArt, WindowArt } from '../pixel/props';
+import { CatTreeArt, WindowArt } from '../pixel/props';
 import { PixelCanvas } from '../pixel/sprite';
 import { DeskArt, moodFor } from './OfficeScreen';
 import { isNotice, type ChatEntry, type Turn } from '../store';
@@ -336,8 +336,8 @@ export function ChatScreen({
             </PixelCanvas>
           </View>
           <View style={styles.stripPlant}>
-            <PixelCanvas width={16} height={26} scale={2}>
-              <PlantArt />
+            <PixelCanvas width={22} height={28} scale={2}>
+              <CatTreeArt />
             </PixelCanvas>
           </View>
           <View style={styles.stripDesk}>

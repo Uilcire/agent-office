@@ -1,4 +1,4 @@
-// The "hire a teammate" sheet, also used to edit an existing one.
+// The "adopt a cat" form, also used to edit an existing one.
 // Ported from the web app's src/components/BotForm.tsx.
 
 import { useEffect, useState } from 'react';
@@ -143,6 +143,7 @@ export function BotForm({
         providerId: provider?.id ?? null,
         model: model.trim(),
         effort,
+        resume: bot?.resume ?? null,
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save. Try again.');
@@ -158,18 +159,18 @@ export function BotForm({
 
   return (
     <Sheet
-      title={bot ? `Edit ${bot.name}` : 'Hire a teammate'}
+      title={bot ? `Edit ${bot.name}` : 'Adopt a cat'}
       onClose={onClose}
       footer={
         <>
           {bot && onDelete && <Button kind="danger" label="Let go" onPress={onDelete} />}
           <View style={{ flex: 1 }} />
           <Button label="Cancel" onPress={onClose} />
-          <Button kind="primary" label={saving ? 'Saving…' : bot ? 'Save' : 'Hire'} disabled={!ready || saving} onPress={() => void submit()} />
+          <Button kind="primary" label={saving ? 'Saving…' : bot ? 'Save' : 'Adopt'} disabled={!ready || saving} onPress={() => void submit()} />
         </>
       }
     >
-      <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? 'On the team' : 'Now hiring'} />
+      <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? 'On the team' : 'Up for adoption'} />
       <SurpriseButton onShuffle={() => setAvatar((current) => shuffled(current))} />
       <LookPickers look={avatar} onChange={setAvatar} />
       <View style={styles.rule} />

@@ -10,11 +10,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Bot, BotInput, RoomInput } from '../shared/types';
+import type { AvatarConfig, Bot, BotInput, Candidate, RoomInput } from '../shared/types';
 import { FeedbackProvider, useFeedback } from './src/feedback';
+import { useHr } from './src/hr';
 import { BotForm } from './src/screens/BotForm';
 import { ChatListScreen } from './src/screens/ChatListScreen';
 import { ChatScreen, type OpenChat } from './src/screens/ChatScreen';
+import { HrScreen } from './src/screens/HrScreen';
 import { OfficeScreen } from './src/screens/OfficeScreen';
 import { RoomForm } from './src/screens/RoomForm';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -35,6 +37,8 @@ const TABS: { tab: Tab; label: string; icon: typeof OfficeIcon }[] = [
 
 function Main() {
   const office = useOffice();
+  const hr = useHr(office.providers, office.bots);
+  const [hrOpen, setHrOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const { openFeedback, setScreen } = useFeedback();
   const [tab, setTab] = useState<Tab>('office');
@@ -90,6 +94,7 @@ function Main() {
       await office.updateBot(dialog.id, input);
     } else {
       const bot = await office.hire(input);
+      setHrOpen(false);
       setChatId(bot.id);
     }
     closeDialog();
@@ -122,13 +127,43 @@ function Main() {
   const speaking: Record<string, string | null | undefined> = {};
   for (const [id, turn] of Object.entries(office.streaming)) if (turn) speaking[id] = turn.authorId;
 
-  const hire = () => setDialog({ kind: 'hire' });
+  /** Adoption starts with a chat with Harper, the HR cat, who screens a candidate for the user to confirm. */
+  const hire = () => setHrOpen(true);
+  /** Adopt the candidate HR wrote up. They start with the same provider and model as HR. */
+  const adopt = async (candidate: Candidate, avatar: AvatarConfig) => {
+    const bot = await office.hire({
+      name: candidate.name,
+      role: candidate.role,
+      personality: candidate.personality,
+      resume: candidate.resume,
+      avatar,
+      providerId: hr.brain.providerId,
+      model: hr.brain.model.trim(),
+      effort: 'low',
+    });
+    hr.reset();
+    setHrOpen(false);
+    setChatId(bot.id);
+  };
   const newRoom = () => setDialog({ kind: 'new-room' });
 
   return (
     <View style={ui.screen}>
       <StatusBar style="dark" />
       {/* The open chat covers the tabs, which stay underneath so they show as it slides away. */}
+      {hrOpen && !openId && (
+        <HrScreen
+          hr={hr}
+          providers={office.providers}
+          onAdopt={adopt}
+          onUseForm={() => setDialog({ kind: 'hire' })}
+          onClose={() => setHrOpen(false)}
+          onOpenSettings={() => {
+            setHrOpen(false);
+            setTab('settings');
+          }}
+        />
+      )}
       {open && openId && (
         <ChatScreen
           chat={open}
@@ -162,6 +197,7 @@ function Main() {
                 onOpenChat={setChatId}
                 onHire={hire}
                 onNewRoom={newRoom}
+                hrBusy={hr.reply !== undefined}
               />
             )}
             {tab === 'chats' && (
@@ -173,6 +209,7 @@ function Main() {
                 onOpenChat={setChatId}
                 onHire={hire}
                 onNewRoom={newRoom}
+                hrBusy={hr.reply !== undefined}
               />
             )}
             {tab === 'settings' && (

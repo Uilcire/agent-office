@@ -65,7 +65,7 @@ export function RoomScene({
     return (
       <G key={bot.id} onPress={onPick ? () => onPick(bot) : undefined}>
         <Box x={x + 2} y={CAT_Y + 13} w={24} h={12} fill="#7a6f8a" />
-        <Cat config={bot.avatar} crop="seated" mood={speaking ? 'happy' : 'awake'} x={x} y={speaking ? CAT_Y - 1 : CAT_Y} />
+        <Cat config={bot.avatar} crop="seated" mood={speaking ? 'happy' : 'awake'} x={x} y={speaking ? CAT_Y - 1 : CAT_Y} idle />
         {speaking && <TalkBubbleArt x={x + 18} y={CAT_Y - 9} />}
         {/* A clear area so the whole seat can be tapped. */}
         <Rect x={x} y={CAT_Y} width={28} height={TABLE_Y - CAT_Y} fill="transparent" />
