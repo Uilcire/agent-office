@@ -2,6 +2,9 @@
 // them, and sheets for hiring teammates and setting up rooms. It mirrors the
 // web app's src/App.tsx.
 
+import { Silkscreen_400Regular, Silkscreen_700Bold } from '@expo-google-fonts/silkscreen';
+import { VT323_400Regular } from '@expo-google-fonts/vt323';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,7 +21,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useOffice } from './src/store';
 import { Button, confirm } from './src/ui/controls';
 import { ChatIcon, GearIcon, OfficeIcon, PencilIcon } from './src/ui/Icons';
-import { colors, LINE, ui } from './src/ui/theme';
+import { colors, fonts, LINE, ui } from './src/ui/theme';
 
 type Tab = 'office' | 'chats' | 'settings';
 
@@ -263,6 +266,9 @@ function Main() {
 }
 
 export default function App() {
+  // The pixel fonts. Wait for them so the first screen doesn't flash in the system font.
+  const [fontsLoaded, fontError] = useFonts({ VT323_400Regular, Silkscreen_400Regular, Silkscreen_700Bold });
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <SafeAreaProvider>
       <FeedbackProvider showButton={false}>
@@ -282,18 +288,17 @@ const styles = StyleSheet.create({
     borderTopColor: colors.ink,
   },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
-  tabIcon: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 12 },
+  tabIcon: { paddingHorizontal: 16, paddingVertical: 4 },
   tabIconOn: { backgroundColor: colors.yellow },
-  tabLabel: { fontSize: 11.5, fontWeight: '700', color: colors.muted },
-  tabLabelOn: { color: colors.ink, fontWeight: '900' },
+  tabLabel: { fontFamily: fonts.label, fontSize: 10, color: colors.muted, textTransform: 'uppercase' },
+  tabLabelOn: { color: colors.ink },
   tabDot: {
     position: 'absolute',
     top: 2,
     right: 10,
     width: 11,
     height: 11,
-    borderRadius: 6,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: colors.ink,
     backgroundColor: colors.coral,
   },

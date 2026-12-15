@@ -1,12 +1,36 @@
 // Types and constants shared by the server (worker/) and the web client (src/).
 
-/** How a bot looks. Every field is an index into the lists in src/pixel/character.ts. */
+/** The cat breeds a teammate can be. The drawings are in src/pixel/character.tsx. */
+export const BREEDS = [
+  "ginger",
+  "tuxedo",
+  "siamese",
+  "calico",
+  "mainecoon",
+  "scottish",
+  "sphynx",
+  "persian",
+  "bombay",
+  "bengal",
+  "ragdoll",
+  "british",
+] as const;
+export type Breed = (typeof BREEDS)[number];
+
+/** Something a cat can wear besides its collar. */
+export const CAT_EXTRAS = ["none", "bell", "bow", "glasses", "headphones"] as const;
+export type CatExtra = (typeof CAT_EXTRAS)[number];
+
+/** How a teammate looks: a pixel-art cat. Colors are "#rrggbb". */
 export interface AvatarConfig {
-  skin: number;
-  hairStyle: number;
-  hairColor: number;
-  shirt: number;
-  accessory: number;
+  breed: Breed;
+  /** Fur color. Empty means the breed's own colors. */
+  coat: string;
+  /** Eye color. Empty means the breed's own color. */
+  eyes: string;
+  /** The teammate's signature color, worn as a collar. */
+  collar: string;
+  extra: CatExtra;
 }
 
 export type Effort = "low" | "medium" | "high";

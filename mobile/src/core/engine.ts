@@ -6,7 +6,6 @@ import {
   EFFORTS,
   LIMITS,
   type AppState,
-  type AvatarConfig,
   type Bot,
   type BotInput,
   type Message,
@@ -18,6 +17,7 @@ import {
   type Settings,
   type StreamEvent,
 } from '../../../shared/types';
+import { normalizeAvatar } from '../../../shared/avatar';
 import {
   CONTINUE_NUDGE,
   FLOOR_CLAUDE_MODEL,
@@ -54,10 +54,6 @@ function text(value: unknown, field: string, max: number, required = true): stri
   return trimmed;
 }
 
-function avatarPart(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 100 ? value : 0;
-}
-
 async function checkBotInput(b: BotInput): Promise<BotInput> {
   const effort = EFFORTS.find((e) => e.id === b.effort);
   if (!effort) throw new ApiError('Pick one of the listed thinking levels.');
@@ -66,15 +62,11 @@ async function checkBotInput(b: BotInput): Promise<BotInput> {
     if (!(await db.getProviderSecret(b.providerId))) throw new ApiError('That AI provider no longer exists.');
     providerId = b.providerId;
   }
-  const avatar: AvatarConfig = {
-    skin: avatarPart(b.avatar?.skin),
-    hairStyle: avatarPart(b.avatar?.hairStyle),
-    hairColor: avatarPart(b.avatar?.hairColor),
-    shirt: avatarPart(b.avatar?.shirt),
-    accessory: avatarPart(b.avatar?.accessory),
-  };
+  const name = text(b.name, 'Name', LIMITS.name);
+  // An old-style look (a person) becomes a cat; the name picks its breed.
+  const avatar = normalizeAvatar(b.avatar, name);
   return {
-    name: text(b.name, 'Name', LIMITS.name),
+    name,
     role: text(b.role, 'Job title', LIMITS.role),
     personality: text(b.personality, 'Personality', LIMITS.personality, false),
     avatar,

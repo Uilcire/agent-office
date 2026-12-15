@@ -7,7 +7,7 @@ export const colors = {
   paper: '#fbf5ea',
   card: '#fffaf0',
   sand: '#f0e6d2',
-  muted: '#6d6478',
+  muted: '#5f566a',
   coral: '#ff7a59',
   coralSoft: '#ffe1d6',
   teal: '#3ba99c',
@@ -22,19 +22,25 @@ export const colors = {
   rug: '#cfe7df',
 };
 
-export const LINE = 2.5;
+/** Pixel fonts, loaded in App.tsx: VT323 for body text, Silkscreen for labels, headings and buttons. */
+export const fonts = {
+  body: 'VT323_400Regular',
+  label: 'Silkscreen_400Regular',
+  labelBold: 'Silkscreen_700Bold',
+};
+
+export const LINE = 3;
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  h1: { fontSize: 26, fontWeight: '900', color: colors.ink },
-  h2: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  text: { fontSize: 15, color: colors.ink, lineHeight: 21 },
-  muted: { fontSize: 13.5, color: colors.muted, lineHeight: 19 },
+  h1: { fontFamily: fonts.label, fontSize: 19, color: colors.ink },
+  h2: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
+  text: { fontFamily: fonts.body, fontSize: 20, color: colors.ink, lineHeight: 23 },
+  muted: { fontFamily: fonts.body, fontSize: 18, color: colors.muted, lineHeight: 21 },
   card: {
     backgroundColor: colors.card,
     borderWidth: LINE,
     borderColor: colors.ink,
-    borderRadius: 16,
     padding: 16,
     gap: 12,
     shadowColor: colors.ink,
@@ -42,6 +48,6 @@ export const ui = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 0,
   },
-  error: { color: colors.red, fontWeight: '700', fontSize: 14 },
-  notice: { color: colors.teal, fontWeight: '700', fontSize: 14 },
+  error: { color: colors.red, fontFamily: fonts.body, fontSize: 18 },
+  notice: { color: colors.teal, fontFamily: fonts.body, fontSize: 18 },
 });

@@ -5,7 +5,7 @@
 import { memo, type ReactNode } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from './theme';
+import { colors, fonts } from './theme';
 
 const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -172,9 +172,9 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   root: { gap: 7 },
-  text: { fontSize: 15.5, lineHeight: 22, color: colors.ink },
-  h2: { fontSize: 18, fontWeight: '800', lineHeight: 24 },
-  h3: { fontSize: 16, fontWeight: '800' },
+  text: { fontFamily: fonts.body, fontSize: 20, lineHeight: 23, color: colors.ink },
+  h2: { fontFamily: fonts.label, fontSize: 13, lineHeight: 17 },
+  h3: { fontFamily: fonts.label, fontSize: 12, },
   bold: { fontWeight: '800' },
   italic: { fontStyle: 'italic' },
   code: { fontFamily: MONO, fontSize: 14, backgroundColor: colors.sand },
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   li: { flexDirection: 'row', gap: 7 },
   marker: { minWidth: 14, fontWeight: '700' },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.sand, paddingLeft: 10 },
-  codeBlock: { backgroundColor: colors.ink, borderRadius: 8, flexGrow: 0 },
+  codeBlock: { backgroundColor: colors.ink, flexGrow: 0 },
   codeText: { fontFamily: MONO, fontSize: 13, lineHeight: 18, color: '#fbf5ea' },
   rule: { height: 2, backgroundColor: colors.sand },
 });
