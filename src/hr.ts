@@ -22,7 +22,7 @@ export const HR_AVATAR: AvatarConfig = { breed: "calico", coat: "", eyes: "", co
 export const HR_BOT: Bot = {
   id: HR_CHAT_ID,
   name: HR_NAME,
-  role: "HR · Hires for you",
+  role: "HR cat · Adoptions",
   personality: "",
   avatar: HR_AVATAR,
   providerId: null,

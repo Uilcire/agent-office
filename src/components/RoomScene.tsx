@@ -46,7 +46,7 @@ export function RoomScene({
         {onPick && <title>{`Mention ${bot.name}`}</title>}
         <Box x={x + 2} y={CAT_Y + 13} w={24} h={12} fill="#7a6f8a" />
         <g className={speaking ? "px-bob" : undefined}>
-          <Cat config={bot.avatar} crop="seated" mood={speaking ? "happy" : "awake"} x={x} y={CAT_Y} />
+          <Cat config={bot.avatar} crop="seated" mood={speaking ? "happy" : "awake"} x={x} y={CAT_Y} idle />
         </g>
         {speaking && <TalkBubbleArt x={x + 18} y={CAT_Y - 9} />}
         {/* A clear area so the whole seat can be clicked. */}

@@ -453,19 +453,23 @@ code {
   filter: drop-shadow(0 4px 0 rgba(43, 36, 51, 0.14));
 }
 
-.furniture-plant {
+.furniture-grass {
   width: 64px;
 }
 
-.furniture-bookcase {
+.furniture-tree {
   width: 88px;
 }
 
-.furniture-coffee {
+.furniture-bed {
+  width: 96px;
+}
+
+.furniture-bowls {
   width: 104px;
 }
 
-.furniture-cooler {
+.furniture-post {
   width: 56px;
 }
 
@@ -888,9 +892,9 @@ code {
 
 .chat-strip-plant {
   position: absolute;
-  right: 30px;
+  right: 24px;
   bottom: 6px;
-  width: 64px;
+  width: 88px;
 }
 
 .chat-strip-desk {
@@ -2105,19 +2109,20 @@ code {
     padding: 0 8px 36px;
   }
 
-  .furniture-plant {
+  .furniture-grass {
     width: 48px;
   }
 
-  .furniture-coffee {
+  .furniture-bowls {
     width: 78px;
   }
 
-  .furniture-cooler {
+  .furniture-post {
     width: 42px;
   }
 
-  .furniture-bookcase {
+  .furniture-tree,
+  .furniture-bed {
     display: none;
   }
 
@@ -2427,6 +2432,14 @@ code {
   margin: 0;
   padding-left: 18px;
   font-size: 20px;
+}
+
+.resume-screening p {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 19px;
+  background: #fff4d6;
+  box-shadow: var(--px);
 }
 
 .resume-brief {

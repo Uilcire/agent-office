@@ -73,169 +73,221 @@ export function WindowArt({ hour, flip = false, ...at }: At & { hour: number; fl
 
 /** A framed landscape. 16 x 14. */
 export function PictureArt(at: At) {
+  const pink = "#ef6f9a";
   return (
     <Place {...at}>
       <Box x={0} y={0} w={16} h={14} fill="#c98f52" />
-      <Px x={2} y={2} w={12} h={10} fill="#d2f0eb" />
-      <Px x={11} y={3} w={2} h={2} fill="#ffc94d" />
-      <Px x={7} y={5} w={2} h={2} fill="#3ba99c" />
-      <Px x={5} y={7} w={6} h={2} fill="#3ba99c" />
-      <Px x={3} y={9} w={10} h={3} fill="#3ba99c" />
-      <Px x={7} y={5} w={2} h={1} fill="#fffaf0" />
+      <Px x={2} y={2} w={12} h={10} fill="#ffe1d6" />
+      <Px x={4} y={5} w={2} h={2} fill={pink} />
+      <Px x={6} y={3} w={2} h={2} fill={pink} />
+      <Px x={8} y={3} w={2} h={2} fill={pink} />
+      <Px x={10} y={5} w={2} h={2} fill={pink} />
+      <Px x={6} y={7} w={4} h={3} fill={pink} />
+      <Px x={5} y={8} w={6} h={2} fill={pink} />
     </Place>
   );
 }
 
-/** A wall shelf with books and a small plant. 28 x 16. */
+/** A wall shelf with yarn, a jar of treats and a toy mouse. 28 x 16. */
 export function ShelfArt(at: At) {
   return (
     <Place {...at}>
-      <Box x={2} y={5} w={4} h={9} fill="#ff7a59" />
-      <Box x={5} y={3} w={4} h={11} fill="#5b8def" />
-      <Box x={8} y={6} w={4} h={8} fill="#ffc94d" />
-      <Box x={11} y={4} w={3} h={10} fill="#9b6fd6" />
-      <Box x={20} y={3} w={4} h={7} fill="#6bbf59" />
-      <Px x={21} y={4} w={1} h={3} fill="#a5e596" />
-      <Box x={19} y={9} w={6} h={5} fill="#e58a5a" />
+      <Box x={2} y={6} w={7} h={7} fill="#ef6f9a" />
+      <Px x={3} y={8} w={5} h={1} fill="#f59bbb" />
+      <Px x={4} y={10} w={4} h={1} fill="#f59bbb" />
+      <Box x={8} y={8} w={5} h={5} fill="#5b8def" />
+      <Px x={9} y={10} w={3} h={1} fill="#8fb3f5" />
+      <Box x={15} y={4} w={7} h={9} fill="#d2f0eb" />
+      <Box x={14} y={2} w={9} h={3} fill="#ff7a59" />
+      <Px x={17} y={8} w={3} h={2} fill="#ffc94d" />
+      <Px x={16} y={9} fill="#ffc94d" />
+      <Box x={23} y={9} w={4} h={4} fill="#c9c4d1" />
+      <Px x={24} y={8} w={1} h={1} fill={INK} />
+      <Px x={22} y={11} w={1} h={1} fill={INK} />
       <Box x={0} y={13} w={28} h={3} fill="#b8733e" />
     </Place>
   );
 }
 
-/** A small analog clock. 9 x 9. */
+/** A cat-face clock. 9 x 9. */
 export function ClockArt(at: At) {
   return (
     <Place {...at}>
-      <Box x={0} y={0} w={9} h={9} fill="#fffaf0" />
-      <Px x={4} y={2} w={1} h={3} fill={INK} />
-      <Px x={4} y={4} w={3} h={1} fill="#ff7a59" />
+      <Px x={1} y={0} w={2} h={2} fill={INK} />
+      <Px x={6} y={0} w={2} h={2} fill={INK} />
+      <Box x={0} y={1} w={9} h={8} fill="#fffaf0" />
+      <Px x={4} y={3} w={1} h={3} fill={INK} />
+      <Px x={4} y={5} w={3} h={1} fill="#ff7a59" />
     </Place>
   );
 }
 
 // ---------- furniture ----------
 
-/** A tall potted plant. 16 x 26. */
-export function PlantArt(at: At) {
+const CARPET = "#9b6fd6";
+const CARPET_LIGHT = "#b892e6";
+const SISAL = "#e6c88f";
+const SISAL_DARK = "#c9a66a";
+const WOOD = "#c98f52";
+
+/** A pot of cat grass. 16 x 26. */
+export function CatGrassArt(at: At) {
+  const blades: [number, number, string][] = [
+    [3, 9, "#57a94b"],
+    [4, 6, "#7ccf69"],
+    [5, 3, "#6bbf59"],
+    [6, 7, "#96de86"],
+    [7, 1, "#57a94b"],
+    [8, 5, "#7ccf69"],
+    [9, 2, "#6bbf59"],
+    [10, 6, "#96de86"],
+    [11, 4, "#57a94b"],
+    [12, 8, "#7ccf69"],
+  ];
   return (
     <Place {...at}>
-      <Box x={2} y={7} w={5} h={11} fill="#6bbf59" />
-      <Box x={3} y={5} w={3} h={3} fill="#6bbf59" />
-      <Box x={9} y={5} w={5} h={13} fill="#57a94b" />
-      <Box x={10} y={3} w={3} h={3} fill="#57a94b" />
-      <Box x={6} y={2} w={4} h={16} fill="#7ccf69" />
-      <Box x={7} y={0} w={2} h={3} fill="#7ccf69" />
-      <Px x={7} y={3} w={1} h={8} fill="#b4eea6" />
-      <Px x={3} y={8} w={1} h={5} fill="#96de86" />
-      <Px x={11} y={6} w={1} h={6} fill="#7cc76f" />
-      <Box x={4} y={19} w={8} h={7} fill="#e58a5a" />
-      <Box x={3} y={17} w={10} h={3} fill="#f09a6b" />
+      {blades.map(([x, top, fill]) => (
+        <Px key={x} x={x} y={top} w={1} h={17 - top} fill={fill} />
+      ))}
+      {blades.map(([x, top]) => (
+        <Px key={`t${x}`} x={x} y={top - 1} fill={INK} />
+      ))}
+      <Box x={3} y={18} w={10} h={8} fill="#e58a5a" />
+      <Box x={2} y={16} w={12} h={3} fill="#f09a6b" />
+      <Px x={7} y={22} w={2} h={2} fill="#fffaf0" />
+      <Px x={6} y={20} fill="#fffaf0" />
+      <Px x={7} y={19} w={2} h={1} fill="#fffaf0" />
+      <Px x={9} y={20} fill="#fffaf0" />
     </Place>
   );
 }
 
-/** A bookcase. 22 x 28. */
-export function BookcaseArt(at: At) {
-  const book = (x: number, shelf: number, w: number, h: number, fill: string) => (
-    <Px x={x} y={shelf - h} w={w} h={h} fill={fill} />
-  );
+/** A two-level cat tree with a cubby and a dangling pompom. 22 x 28. */
+export function CatTreeArt(at: At) {
   return (
     <Place {...at}>
-      <Box x={0} y={0} w={22} h={28} fill="#c98f52" />
-      <Px x={2} y={2} w={18} h={7} fill="#8f5a2c" />
-      <Px x={2} y={11} w={18} h={7} fill="#8f5a2c" />
-      <Px x={2} y={20} w={18} h={6} fill="#8f5a2c" />
-      {book(3, 9, 2, 6, "#5b8def")}
-      {book(5, 9, 2, 5, "#ffc94d")}
-      {book(7, 9, 2, 6, "#ff7a59")}
-      {book(9, 9, 2, 4, "#3ba99c")}
-      {book(14, 9, 5, 2, "#ef6f9a")}
-      {book(13, 7, 6, 2, "#9b6fd6")}
-      {book(3, 18, 2, 5, "#6bbf59")}
-      {book(5, 18, 2, 6, "#ef6f9a")}
-      {book(7, 18, 2, 4, "#5b8def")}
-      {book(14, 18, 2, 6, "#ffc94d")}
-      {book(16, 18, 2, 5, "#ff7a59")}
-      {book(3, 26, 7, 2, "#3ba99c")}
-      {book(4, 24, 6, 2, "#ffc94d")}
-      {book(15, 26, 2, 5, "#ff7a59")}
-      {book(17, 26, 2, 4, "#5b8def")}
+      <Box x={0} y={24} w={22} h={4} fill={WOOD} />
+      <Px x={1} y={25} w={20} h={1} fill="#e0b07a" />
+      <Box x={4} y={10} w={4} h={14} fill={SISAL} />
+      {[12, 14, 16, 18, 20, 22].map((y) => (
+        <Px key={`l${y}`} x={5} y={y} w={2} h={1} fill={SISAL_DARK} />
+      ))}
+      <Box x={15} y={4} w={4} h={11} fill={SISAL} />
+      {[6, 8, 10, 12].map((y) => (
+        <Px key={`r${y}`} x={16} y={y} w={2} h={1} fill={SISAL_DARK} />
+      ))}
+      <Box x={9} y={14} w={13} h={10} fill={CARPET} />
+      <Px x={13} y={17} w={5} h={1} fill="#4a3560" />
+      <Px x={12} y={18} w={7} h={6} fill="#4a3560" />
+      <Px x={10} y={15} w={11} h={1} fill={CARPET_LIGHT} />
+      <Box x={11} y={1} w={11} h={4} fill={CARPET} />
+      <Px x={12} y={2} w={9} h={1} fill={CARPET_LIGHT} />
+      <Box x={0} y={7} w={11} h={4} fill={CARPET} />
+      <Px x={1} y={8} w={9} h={1} fill={CARPET_LIGHT} />
+      <Px x={1} y={11} w={1} h={4} fill={INK} />
+      <Box x={0} y={15} w={3} h={3} fill="#ffc94d" />
     </Place>
   );
 }
 
-/** A cabinet with a coffee machine and a mug. 26 x 24. */
-export function CoffeeArt(at: At) {
+/** A bag of kibble with a food bowl and a water bowl on a mat. 26 x 24. */
+export function FoodBowlsArt(at: At) {
   return (
     <Place {...at}>
-      <Box x={1} y={12} w={24} h={12} fill="#c98f52" />
-      <Px x={13} y={14} w={1} h={9} fill={INK} />
-      <Px x={11} y={18} fill={INK} />
-      <Px x={15} y={18} fill={INK} />
-      <Box x={3} y={1} w={10} h={11} fill="#56505e" />
-      <Px x={5} y={3} w={6} h={2} fill="#ffc94d" />
-      <Px x={6} y={6} w={4} h={5} fill={INK} />
-      <Px x={7} y={9} w={2} h={2} fill="#fffaf0" />
-      <Box x={16} y={6} w={5} h={6} fill="#ff7a59" />
-      <Px x={21} y={8} w={1} h={2} fill={INK} />
-      <Px x={17} y={3} w={1} h={2} fill="#ffffff" opacity={0.7} />
-      <Px x={19} y={2} w={1} h={2} fill="#ffffff" opacity={0.7} />
-      <Box x={0} y={11} w={26} h={3} fill="#e9b97a" />
+      <Box x={2} y={4} w={11} h={16} fill="#ffc94d" />
+      <Px x={3} y={5} w={9} h={2} fill="#ffe08a" />
+      <Px x={5} y={10} w={4} h={3} fill="#5b8def" />
+      <Px x={9} y={11} fill="#5b8def" />
+      <Px x={10} y={10} fill="#5b8def" />
+      <Px x={10} y={12} fill="#5b8def" />
+      <Px x={6} y={11} fill={INK} />
+      <Px x={4} y={15} w={7} h={1} fill="#e0a92e" />
+      <Px x={4} y={17} w={5} h={1} fill="#e0a92e" />
+      <Box x={0} y={20} w={26} h={4} fill="#ef6f9a" />
+      <Px x={1} y={21} w={24} h={1} fill="#f59bbb" />
+      <Px x={15} y={13} w={3} h={1} fill="#8f5a2c" />
+      <Px x={14} y={14} w={5} h={1} fill="#a8774c" />
+      <Box x={13} y={15} w={7} h={5} fill="#ff7a59" />
+      <Px x={14} y={16} w={5} h={1} fill="#ff9b80" />
+      <Box x={20} y={15} w={6} h={5} fill="#5b8def" />
+      <Px x={21} y={16} w={4} h={1} fill="#bfe6ff" />
     </Place>
   );
 }
 
-/** A water cooler. 14 x 28. */
-export function CoolerArt(at: At) {
+/** A sisal scratching post with a toy on a string. 14 x 28. */
+export function ScratchPostArt(at: At) {
   return (
     <Place {...at}>
-      <Box x={3} y={0} w={8} h={11} fill="#bfe6ff" />
-      <Px x={5} y={2} w={1} h={5} fill="#ffffff" />
-      <Px x={4} y={7} w={6} h={3} fill="#8fd0ff" />
-      <Box x={2} y={10} w={10} h={18} fill="#fffaf0" />
-      <Px x={4} y={13} w={6} h={4} fill="#e3e0e7" />
-      <Px x={5} y={14} w={1} h={2} fill="#5b8def" />
-      <Px x={8} y={14} w={1} h={2} fill="#ff7a59" />
-      <Px x={4} y={20} w={6} h={1} fill="#c9c4d1" />
+      <Box x={0} y={23} w={14} h={5} fill={WOOD} />
+      <Px x={1} y={24} w={12} h={1} fill="#e0b07a" />
+      <Box x={4} y={5} w={6} h={19} fill={SISAL} />
+      {[7, 9, 11, 13, 15, 17, 19, 21].map((y) => (
+        <Px key={y} x={5} y={y} w={4} h={1} fill={SISAL_DARK} />
+      ))}
+      <Box x={2} y={2} w={10} h={4} fill={CARPET} />
+      <Px x={3} y={3} w={8} h={1} fill={CARPET_LIGHT} />
+      <Px x={11} y={6} w={1} h={5} fill={INK} />
+      <Box x={10} y={11} w={3} h={3} fill="#ef6f9a" />
+    </Place>
+  );
+}
+
+/** A round cat bed with a fish toy on its cushion. 24 x 12. */
+export function CatBedArt(at: At) {
+  return (
+    <Place {...at}>
+      <Box x={0} y={3} w={24} h={9} fill="#5b8def" />
+      <Px x={1} y={4} w={22} h={1} fill="#8fb3f5" />
+      <Box x={3} y={5} w={18} h={5} fill="#ffe1d6" />
+      <Box x={7} y={4} w={6} h={3} fill="#ffc94d" />
+      <Px x={13} y={4} w={1} h={1} fill={INK} />
+      <Px x={13} y={5} w={2} h={1} fill="#ffc94d" />
+      <Px x={13} y={6} w={1} h={1} fill={INK} />
+      <Px x={8} y={5} fill={INK} />
     </Place>
   );
 }
 
 // ---------- small things that sit on a desk ----------
 
-/** One of four desk objects, 7 wide, standing on the line y = 7. */
+/** One of four small pet things on a desk, 7 wide, standing on the line y = 7. */
 export function DeskItemArt({ variant, ...at }: At & { variant: number }) {
   switch (variant % 4) {
-    case 0: // mug
+    case 0: // a mug with cat ears
       return (
         <Place {...at}>
-          <Px x={2} y={0} w={1} h={1} fill="#ffffff" opacity={0.7} />
+          <Px x={1} y={1} fill={INK} />
+          <Px x={5} y={1} fill={INK} />
           <Box x={1} y={2} w={5} h={5} fill="#fffaf0" />
+          <Px x={2} y={4} fill={INK} />
+          <Px x={4} y={4} fill={INK} />
           <Px x={6} y={3} w={1} h={2} fill={INK} />
         </Place>
       );
-    case 1: // plant
+    case 1: // a ball of yarn
       return (
         <Place {...at}>
-          <Box x={1} y={0} w={5} h={5} fill="#6bbf59" />
-          <Px x={2} y={1} w={1} h={2} fill="#a5e596" />
-          <Box x={1} y={4} w={5} h={3} fill="#e58a5a" />
+          <Box x={1} y={2} w={5} h={5} fill="#ef6f9a" />
+          <Px x={2} y={4} w={3} h={1} fill="#f59bbb" />
+          <Px x={0} y={6} fill="#ef6f9a" />
         </Place>
       );
-    case 2: // books
+    case 2: // a fish plush
       return (
         <Place {...at}>
-          <Box x={1} y={0} w={5} h={3} fill="#ef6f9a" />
-          <Box x={0} y={2} w={6} h={3} fill="#ffc94d" />
-          <Box x={1} y={4} w={6} h={3} fill="#5b8def" />
+          <Box x={0} y={3} w={5} h={4} fill="#5b8def" />
+          <Box x={4} y={2} w={3} h={5} fill="#8fb3f5" />
+          <Px x={1} y={4} fill={INK} />
         </Place>
       );
-    default: // lamp
+    default: // a toy mouse
       return (
         <Place {...at}>
-          <Px x={3} y={2} w={1} h={4} fill={INK} />
-          <Box x={1} y={0} w={5} h={3} fill="#ffc94d" />
-          <Px x={2} y={6} w={3} h={1} fill={INK} />
+          <Px x={4} y={2} w={2} h={1} fill={INK} />
+          <Box x={1} y={3} w={6} h={4} fill="#c9c4d1" />
+          <Px x={5} y={4} fill={INK} />
+          <Px x={0} y={6} fill={INK} />
         </Place>
       );
   }
