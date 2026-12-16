@@ -18,7 +18,7 @@ import {
 import { ApiError } from '../core/engine';
 import { useFeedbackScreen } from '../feedback';
 import { HR_AVATAR, type Hr, type HrMessage } from '../hr';
-import { Avatar, characterName } from '../pixel/character';
+import { Avatar, characterName } from '../ui/Face';
 import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
 import { Button, Chip, IconButton, Input, Sheet } from '../ui/controls';
 import { BackIcon, BroomIcon, DiceIcon } from '../ui/Icons';
@@ -201,7 +201,7 @@ function HrRow({ text }: { text: string }) {
   }
   return (
     <View style={styles.botRow}>
-      <Avatar config={HR_AVATAR} size={44} />
+      <Avatar config={HR_AVATAR} size={32} />
       <View style={[styles.bubble, styles.botBubble, { flex: 1 }]}>
         <Markdown text={text} />
       </View>
@@ -327,7 +327,7 @@ export function HrScreen({
           <IconButton onPress={onClose} label="Back">
             <BackIcon />
           </IconButton>
-          <Avatar config={HR_AVATAR} size={44} />
+          <Avatar config={HR_AVATAR} size={36} />
           <View style={{ flex: 1, marginLeft: 4 }}>
             <Text style={styles.titleName}>{HR_NAME}</Text>
             <Text style={styles.titleSub}>HR · Hiring</Text>
@@ -418,14 +418,14 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     backgroundColor: colors.card,
     borderBottomWidth: LINE,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.border,
   },
-  titleName: { fontFamily: fonts.label, fontSize: 12, color: colors.ink },
+  titleName: { fontFamily: fonts.labelBold, fontSize: 16, color: colors.ink },
   titleSub: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  banner: { backgroundColor: colors.yellow, paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: LINE, borderBottomColor: colors.ink },
-  bannerText: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  banner: { backgroundColor: '#fff7e0', paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: LINE, borderBottomColor: colors.border },
+  bannerText: { fontFamily: fonts.body, fontSize: 14, color: '#5c4300' },
   link: { fontFamily: fonts.body, fontSize: 14, color: colors.blue, textDecorationLine: 'underline' },
-  brain: { gap: 6, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.sand, borderBottomWidth: LINE, borderBottomColor: colors.ink },
+  brain: { gap: 6, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.sand, borderBottomWidth: LINE, borderBottomColor: colors.border },
   brainLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.muted, textTransform: 'uppercase' },
   brainRow: { gap: 8 },
   modelInput: { paddingVertical: 6, fontSize: 18 },
@@ -434,22 +434,17 @@ const styles = StyleSheet.create({
   userRow: { alignItems: 'flex-end', marginLeft: 44 },
   botRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginRight: 12 },
   bubble: {
-    paddingVertical: 9,
-    paddingHorizontal: 13,
-    borderWidth: LINE,
-    borderColor: colors.ink,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 16,
     maxWidth: '100%',
-    shadowColor: colors.ink,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
   },
-  botBubble: { backgroundColor: colors.white },
-  userBubble: { backgroundColor: colors.coralSoft },
-  userText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.ink },
+  botBubble: { backgroundColor: colors.bubble, borderTopLeftRadius: 4 },
+  userBubble: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
+  userText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.white },
   typingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 4 },
   typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12 },
-  typingDot: { width: 6, height: 6, backgroundColor: colors.ink },
+  typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8a8690' },
   typingText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginLeft: 53 },
   error: { color: colors.red, fontFamily: fonts.body, fontSize: 14, backgroundColor: '#fde4e1', borderWidth: 3, borderColor: colors.red, padding: 10 },
@@ -458,12 +453,12 @@ const styles = StyleSheet.create({
     marginLeft: 53,
     padding: 14,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     backgroundColor: colors.card,
     shadowColor: colors.ink,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
   cardHead: { flexDirection: 'row', gap: 12 },
   tag: { alignSelf: 'flex-start', fontFamily: fonts.label, fontSize: 11, color: colors.ink, backgroundColor: colors.yellow, paddingHorizontal: 5, paddingVertical: 2, textTransform: 'uppercase' },
@@ -472,10 +467,10 @@ const styles = StyleSheet.create({
   summary: { fontFamily: fonts.body, fontSize: 15, color: colors.ink },
   sectionTitle: { fontFamily: fonts.label, fontSize: 11, color: colors.muted, textTransform: 'uppercase' },
   item: { fontFamily: fonts.body, fontSize: 15, color: colors.ink },
-  screening: { fontFamily: fonts.body, fontSize: 14, color: colors.ink, padding: 8, backgroundColor: '#fff4d6', borderWidth: 3, borderColor: colors.ink },
+  screening: { fontFamily: fonts.body, fontSize: 14, color: colors.ink, padding: 8, backgroundColor: '#fff4d6', borderWidth: 3, borderColor: colors.border },
   briefToggle: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
   brief: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
-  rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 },
+  rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.border, opacity: 0.35 },
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   actions: { alignItems: 'center', paddingVertical: 6 },
 });

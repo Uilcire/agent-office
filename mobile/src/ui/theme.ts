@@ -1,25 +1,29 @@
-// Colors and shared styles, from the web app's src/styles.css.
+// Colors and shared styles, matching the web app's src/styles.css: white
+// cards on warm grey, thin borders, rounded corners, one indigo accent.
 
 import { StyleSheet } from 'react-native';
 
 export const colors = {
-  ink: '#2b2433',
-  paper: '#fbf5ea',
-  card: '#fffaf0',
-  sand: '#f0e6d2',
-  muted: '#5f566a',
-  coral: '#ff7a59',
-  coralSoft: '#ffe1d6',
+  ink: '#1e1c22',
+  paper: '#f6f5f2',
+  card: '#ffffff',
+  sand: '#f1efeb',
+  muted: '#6a6670',
+  border: '#e7e4de',
+  borderStrong: '#dcd8d0',
+  accent: '#4552d6',
+  accentDark: '#2f3bb0',
+  accentSoft: '#eceafd',
+  green: '#16683f',
+  // Old names, kept so every style maps onto the calm palette.
+  coral: '#4552d6',
+  coralSoft: '#eceafd',
   teal: '#3ba99c',
-  yellow: '#ffc94d',
+  yellow: '#eceafd',
   blue: '#5b8def',
-  red: '#d93a40',
+  red: '#c9343a',
   white: '#ffffff',
-  floor: '#dcae78',
-  wall: '#f3e4c8',
-  wallStripe: '#efdcba',
-  baseboard: '#b8733e',
-  rug: '#cfe7df',
+  bubble: '#f4f2ee',
 };
 
 /** Inter, loaded in App.tsx: regular for body text, semibold and bold for labels, headings and buttons. */
@@ -29,24 +33,26 @@ export const fonts = {
   labelBold: 'Inter_700Bold',
 };
 
-export const LINE = 3;
+export const LINE = 1;
+export const RADIUS = 12;
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  h1: { fontFamily: fonts.label, fontSize: 19, color: colors.ink },
+  h1: { fontFamily: fonts.labelBold, fontSize: 22, color: colors.ink },
   h2: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
   text: { fontFamily: fonts.body, fontSize: 16, color: colors.ink, lineHeight: 22 },
   muted: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, lineHeight: 20 },
   card: {
     backgroundColor: colors.card,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.border,
+    borderRadius: RADIUS,
     padding: 16,
     gap: 12,
     shadowColor: colors.ink,
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
   error: { color: colors.red, fontFamily: fonts.body, fontSize: 14 },
   notice: { color: colors.teal, fontFamily: fonts.body, fontSize: 14 },

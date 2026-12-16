@@ -228,7 +228,7 @@ function Main() {
             {TABS.map(({ tab: target, label, icon: IconFor }) => (
               <Pressable key={target} style={styles.tab} onPress={() => setTab(target)} accessibilityRole="tab">
                 <View style={[styles.tabIcon, tab === target && styles.tabIconOn]}>
-                  <IconFor />
+                  <IconFor color={tab === target ? colors.accent : colors.muted} />
                   {target === 'chats' && anyUnread && <View style={styles.tabDot} />}
                 </View>
                 <Text style={[styles.tabLabel, tab === target && styles.tabLabelOn]}>{label}</Text>
@@ -321,13 +321,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     backgroundColor: colors.card,
     borderTopWidth: LINE,
-    borderTopColor: colors.ink,
+    borderTopColor: colors.border,
   },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
   tabIcon: { paddingHorizontal: 16, paddingVertical: 4 },
-  tabIconOn: { backgroundColor: colors.yellow },
-  tabLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.muted, textTransform: 'uppercase' },
-  tabLabelOn: { color: colors.ink },
+  tabIconOn: {},
+  tabLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.muted },
+  tabLabelOn: { color: colors.accent },
   tabDot: {
     position: 'absolute',
     top: 2,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     width: 11,
     height: 11,
     borderWidth: 3,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     backgroundColor: colors.coral,
   },
 });

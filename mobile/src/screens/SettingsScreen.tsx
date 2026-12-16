@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 16, paddingBottom: 40 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dot: { width: 14, height: 14, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.sand },
+  dot: { width: 14, height: 14, borderWidth: 3, borderColor: colors.border, backgroundColor: colors.sand },
   dotOn: { backgroundColor: colors.teal },
   providerName: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
   start: { alignSelf: 'flex-start' },

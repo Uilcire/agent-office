@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LIMITS, type Bot, type Room, type RoomInput } from '../../../shared/types';
 import { ApiError } from '../core/engine';
-import { Avatar } from '../pixel/character';
+import { Avatar } from '../ui/Face';
 import { Button, Chip, Field, Input, Sheet } from '../ui/controls';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 8,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     backgroundColor: colors.white,
   },
   memberOn: { backgroundColor: '#fff4d6' },
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderWidth: 3,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',

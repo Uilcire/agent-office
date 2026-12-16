@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Bot, MessagePreview, Room } from '../../../shared/types';
 import { HR_BOT } from '../hr';
 import { useFeedbackScreen } from '../feedback';
-import { Avatar } from '../pixel/character';
+import { Avatar } from '../ui/Face';
 import type { Turn } from '../store';
 import { Button } from '../ui/controls';
 import { PlusIcon, TeamIcon } from '../ui/Icons';
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 14,
     borderBottomWidth: LINE,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.border,
   },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   row: {
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.yellow,
     borderWidth: 3,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     paddingHorizontal: 5,
     paddingVertical: 1,
     overflow: 'hidden',
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderWidth: 3,
-    borderColor: colors.ink,
+    borderColor: colors.border,
     backgroundColor: colors.coral,
   },
 });

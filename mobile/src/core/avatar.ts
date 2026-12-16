@@ -3,7 +3,7 @@ import { CHARACTERS, type AvatarConfig, type Character } from "../../../shared/t
 import { SIGNATURE_COLORS, SIGNATURE_NAMES } from "../../../shared/avatar";
 
 // The choices offered when picking a teammate's look. The drawings are in
-// shared/heroes.ts.
+// shared/faces.ts.
 
 export const COLOR_CHOICES: [string, string][] = SIGNATURE_COLORS.map((color, i) => [color, SIGNATURE_NAMES[i]]);
 

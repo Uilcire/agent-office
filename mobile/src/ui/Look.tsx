@@ -1,22 +1,16 @@
-// Picking a teammate's look, ported from the web app's src/components/Look.tsx:
-// a live preview of them at their desk, a big "Surprise me" button, and the
-// character and signature color pickers.
+// Picking a teammate's look, matching the web app's src/components/Look.tsx:
+// a preview card, a shuffle button, and the character and color pickers.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { CHARACTERS, type AvatarConfig } from '../../../shared/types';
-import { heroName } from '../../../shared/heroes';
+import { characterLabel } from '../../../shared/faces';
 import { COLOR_CHOICES, randomAvatar } from '../core/avatar';
-import { HeroSprite } from '../pixel/character';
-import { WindowArt } from '../pixel/props';
-import { PixelCanvas } from '../pixel/sprite';
-import { DeskArt } from '../screens/OfficeScreen';
-import { colors, fonts, LINE } from './theme';
+import { Avatar, characterName } from './Face';
+import { colors, fonts, RADIUS } from './theme';
 
-const STAGE_SCALE = 5;
-
-/** The teammate at a desk in a slice of the office, with their name on the desk. */
+/** The new teammate's face, name and job. */
 export function LookPreview({
   look,
   name,
@@ -26,38 +20,24 @@ export function LookPreview({
   look: AvatarConfig;
   name: string;
   role: string;
-  /** The sign on the wall. */
+  /** A small label above the name. */
   sign?: string;
 }) {
-  const s = STAGE_SCALE;
   return (
     <View style={styles.stage}>
-      <View style={styles.stageWall} />
-      <View style={styles.stageLedge} />
-      <View style={styles.stageWindow}>
-        <PixelCanvas width={30} height={24} scale={2}>
-          <WindowArt hour={12} />
-        </PixelCanvas>
-      </View>
-      <View style={styles.stageSign}>
-        <Text style={styles.stageSignText}>{sign}</Text>
-      </View>
-      <View style={{ width: 40 * s, height: 40 * s, alignSelf: 'center', marginTop: 34 }}>
-        <DeskArt bot={{ id: 'preview', avatar: look }} busy={false} scale={s} />
-        <View style={[styles.plate, { top: 29 * s, height: 9 * s, left: 3 * s, right: 3 * s }]}>
-          <Text style={styles.plateName} numberOfLines={1}>
-            {name || 'New teammate'}
-          </Text>
-          <Text style={styles.plateRole} numberOfLines={1}>
-            {role || 'No job yet'}
-          </Text>
-        </View>
-      </View>
+      <Avatar config={look} size={104} />
+      <Text style={styles.stageSign}>{sign}</Text>
+      <Text style={styles.stageName} numberOfLines={1}>
+        {name || 'New teammate'}
+      </Text>
+      <Text style={styles.stageRole} numberOfLines={1}>
+        {role || 'No job yet'} · {characterName(look)}
+      </Text>
     </View>
   );
 }
 
-/** The very large shuffle button. */
+/** Shuffles the character and color. */
 export function SurpriseButton({ onShuffle, hint = true }: { onShuffle: () => void; hint?: boolean }) {
   return (
     <View style={{ gap: 6 }}>
@@ -66,16 +46,12 @@ export function SurpriseButton({ onShuffle, hint = true }: { onShuffle: () => vo
         onPress={onShuffle}
         style={({ pressed }) => [styles.surprise, pressed && styles.pressed]}
       >
-        <Svg width={68} height={36} viewBox="0 0 17 9">
-          <Path fill={colors.ink} d="M0 1h8v8h-8z" />
-          <Path fill="#fffaf0" d="M1 2h6v6h-6z" />
-          <Path fill={colors.ink} d="M2 3h1v1h-1zM5 6h1v1h-1zM9 0h8v8h-8z" />
-          <Path fill="#fffaf0" d="M10 1h6v6h-6z" />
-          <Path fill={colors.ink} d="M11 2h1v1h-1zM14 2h1v1h-1zM11 5h1v1h-1zM14 5h1v1h-1z" />
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
         </Svg>
-        <Text style={styles.surpriseText}>Surprise me</Text>
+        <Text style={styles.surpriseText}>Shuffle look</Text>
       </Pressable>
-      {hint && <Text style={styles.hint}>Shuffles the character and color.</Text>}
+      {hint && <Text style={styles.hint}>Picks a random character and color.</Text>}
     </View>
   );
 }
@@ -133,14 +109,11 @@ export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: 
                 key={character}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={heroName(character)}
+                accessibilityLabel={characterLabel(character)}
                 onPress={() => set({ character })}
                 style={[styles.tile, on && styles.tileOn]}
               >
-                <HeroSprite config={{ ...look, character }} crop="face" px={3} />
-                <Text style={styles.tileText} numberOfLines={2}>
-                  {heroName(character)}
-                </Text>
+                <Avatar config={{ ...look, character }} size={44} />
               </Pressable>
             );
           })}
@@ -149,7 +122,7 @@ export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: 
 
       <Group label="Signature color">
         <Swatches what="color" choices={COLOR_CHOICES} value={look.color} onPick={(color) => set({ color })} />
-        <Text style={styles.hint}>Worn on their clothes, and used for them in chat.</Text>
+        <Text style={styles.hint}>Used for their clothes and the circle behind their face.</Text>
       </Group>
     </View>
   );
@@ -166,75 +139,55 @@ export function shuffled(look: AvatarConfig): AvatarConfig {
 
 const styles = StyleSheet.create({
   stage: {
-    height: 280,
-    overflow: 'hidden',
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.floor,
+    alignItems: 'center',
+    gap: 2,
+    paddingTop: 24,
+    paddingBottom: 18,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: RADIUS + 4,
+    backgroundColor: colors.card,
   },
-  stageWall: { position: 'absolute', top: 0, left: 0, right: 0, height: 150, backgroundColor: colors.wall },
-  stageLedge: {
-    position: 'absolute',
-    top: 150,
-    left: 0,
-    right: 0,
-    height: 14,
-    backgroundColor: colors.baseboard,
-    borderTopWidth: 4,
-    borderBottomWidth: 4,
-    borderColor: colors.ink,
-  },
-  stageWindow: { position: 'absolute', top: 14, left: 14 },
   stageSign: {
-    position: 'absolute',
-    top: 18,
-    right: 14,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.yellow,
+    marginTop: 10,
+    fontFamily: fonts.label,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    color: colors.muted,
+    textTransform: 'uppercase',
   },
-  stageSignText: { fontFamily: fonts.label, fontSize: 11, color: colors.ink, textTransform: 'uppercase' },
-  plate: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  plateName: { fontFamily: fonts.label, fontSize: 12, color: '#fffaf0' },
-  plateRole: { fontFamily: fonts.body, fontSize: 14, lineHeight: 17, color: '#f6d6a4' },
+  stageName: { fontFamily: fonts.labelBold, fontSize: 19, color: colors.ink },
+  stageRole: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   surprise: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
-    minHeight: 76,
+    gap: 8,
+    minHeight: 44,
     paddingHorizontal: 16,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.yellow,
-    shadowColor: colors.ink,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 0,
-  },
-  pressed: { transform: [{ translateX: 2 }, { translateY: 2 }], shadowOffset: { width: 2, height: 2 } },
-  surpriseText: { fontFamily: fonts.label, fontSize: 18, color: colors.ink },
-  hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, textAlign: 'center' },
-  label: { fontFamily: fonts.label, fontSize: 11, color: colors.ink, textTransform: 'uppercase' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    alignItems: 'center',
-    gap: 2,
-    paddingTop: 6,
-    paddingBottom: 4,
-    borderWidth: LINE,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 10,
     backgroundColor: colors.card,
   },
-  tileOn: { backgroundColor: colors.yellow, borderColor: colors.ink, transform: [{ translateY: -2 }] },
-  tileText: { fontFamily: fonts.label, fontSize: 11, lineHeight: 14, color: colors.ink, textAlign: 'center', paddingHorizontal: 2 },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swatch: { width: 36, height: 36, padding: 3, borderWidth: LINE, borderColor: colors.ink, backgroundColor: colors.card },
-  swatchOn: { backgroundColor: colors.ink },
-  swatchFill: { flex: 1 },
+  pressed: { opacity: 0.8 },
+  surpriseText: { fontFamily: fonts.label, fontSize: 15, color: colors.ink },
+  hint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, textAlign: 'center' },
+  label: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tile: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    borderRadius: 26,
+  },
+  tileOn: { borderColor: colors.accent },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  swatch: { width: 36, height: 36, padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
+  swatchOn: { borderColor: colors.ink },
+  swatchFill: { flex: 1, borderRadius: 14 },
 });

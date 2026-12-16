@@ -1,4 +1,4 @@
-// Buttons, chips, fields and sheets in the office's chunky, ink-outlined style.
+// Buttons, chips, fields and sheets in the office's calm, rounded style.
 
 import type { ReactNode } from 'react';
 import {
@@ -54,7 +54,7 @@ export function Button({
       ]}
     >
       {icon}
-      <Text style={[styles.btnText, small && styles.btnTextSmall, kind === 'danger' && { color: colors.red }]}>{label}</Text>
+      <Text style={[styles.btnText, small && styles.btnTextSmall, kind === 'danger' && { color: colors.red }, kind === 'primary' && styles.btnTextPrimary]}>{label}</Text>
     </Pressable>
   );
 }
@@ -209,40 +209,44 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.borderStrong,
+    borderRadius: 10,
     backgroundColor: colors.card,
     shadowColor: colors.ink,
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
   btnSmall: { paddingVertical: 6, paddingHorizontal: 11 },
-  btnPrimary: { backgroundColor: colors.coral },
+  btnPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
+  btnTextPrimary: { color: colors.white },
   btnDanger: { backgroundColor: colors.card, borderColor: colors.red, shadowColor: colors.red },
   btnDisabled: { opacity: 0.45 },
-  btnPressed: { transform: [{ translateX: 2 }, { translateY: 2 }], shadowOffset: { width: 1, height: 1 } },
-  btnText: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
-  btnTextSmall: { fontFamily: fonts.label, fontSize: 11 },
-  iconBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  btnPressed: { opacity: 0.85 },
+  btnText: { fontFamily: fonts.label, fontSize: 14, color: colors.ink },
+  btnTextSmall: { fontFamily: fonts.label, fontSize: 13 },
+  iconBtn: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingVertical: 7,
     paddingHorizontal: 13,
-    borderWidth: 3,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 20,
     backgroundColor: colors.white,
   },
-  chipOn: { backgroundColor: colors.yellow },
+  chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   chipPressed: { backgroundColor: colors.sand },
-  chipText: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
+  chipText: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
   field: { gap: 6 },
-  fieldLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.ink, textTransform: 'uppercase' },
+  fieldLabel: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
   fieldHint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, lineHeight: 17 },
   input: {
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.borderStrong,
+    borderRadius: 10,
     backgroundColor: colors.white,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -250,18 +254,18 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   inputMulti: { minHeight: 110, textAlignVertical: 'top', paddingTop: 10 },
-  segmented: { flexDirection: 'row', borderWidth: LINE, borderColor: colors.ink, overflow: 'hidden' },
+  segmented: { flexDirection: 'row', borderWidth: LINE, borderColor: colors.borderStrong, borderRadius: 10, overflow: 'hidden' },
   segment: { flex: 1, paddingVertical: 10, alignItems: 'center', backgroundColor: colors.white },
-  segmentDivider: { borderLeftWidth: 2, borderLeftColor: colors.ink },
+  segmentDivider: { borderLeftWidth: 1, borderLeftColor: colors.border },
   segmentOn: { backgroundColor: colors.yellow },
-  segmentText: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
-  optionList: { borderWidth: LINE, borderColor: colors.ink, overflow: 'hidden', backgroundColor: colors.white },
+  segmentText: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
+  optionList: { borderWidth: LINE, borderColor: colors.borderStrong, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.white },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12 },
-  optionDivider: { borderTopWidth: 1.5, borderTopColor: colors.sand },
-  optionOn: { backgroundColor: '#fff4d6' },
+  optionDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  optionOn: { backgroundColor: colors.accentSoft },
   optionText: { fontFamily: fonts.body, fontSize: 16, color: colors.ink },
-  radio: { width: 18, height: 18, borderWidth: 3, borderColor: colors.ink },
-  radioOn: { backgroundColor: colors.coral },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.borderStrong },
+  radioOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   sheet: { flex: 1, backgroundColor: colors.paper },
   sheetHeader: {
     flexDirection: 'row',
@@ -270,10 +274,10 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 10,
     borderBottomWidth: LINE,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.border,
     backgroundColor: colors.card,
   },
-  sheetTitle: { flex: 1, fontFamily: fonts.label, fontSize: 14, color: colors.ink },
+  sheetTitle: { flex: 1, fontFamily: fonts.labelBold, fontSize: 17, color: colors.ink },
   sheetBody: { padding: 18, gap: 16, paddingBottom: 40 },
   sheetFooter: {
     flexDirection: 'row',
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 12,
     borderTopWidth: LINE,
-    borderTopColor: colors.ink,
+    borderTopColor: colors.border,
     backgroundColor: colors.card,
   },
 });

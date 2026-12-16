@@ -270,6 +270,6 @@ export function BotForm({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 },
+  rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.border, opacity: 0.35 },
   link: { color: colors.blue, fontWeight: '800', textDecorationLine: 'underline' },
 });

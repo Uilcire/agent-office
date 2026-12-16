@@ -22,16 +22,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Bot, type Message, type Provider, type Room } from '../../../shared/types';
 import { useFeedback, useFeedbackScreen } from '../feedback';
-import { Avatar, characterName } from '../pixel/character';
-import { PlantArt, WindowArt } from '../pixel/props';
-import { PixelCanvas } from '../pixel/sprite';
-import { DeskArt, moodFor } from './OfficeScreen';
+import { Avatar, characterName } from '../ui/Face';
 import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
 import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
 import { ChatComposer } from '../ui/ChatComposer';
-import { RoomScene, roomSceneWidth } from '../ui/RoomScene';
+import { RoomScene } from '../ui/RoomScene';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
 const NOTE_LABELS: Record<NonNullable<Message['note']>, string> = {
@@ -104,7 +101,7 @@ function BotRow({
   }
   return (
     <View style={styles.botRow}>
-      {author ? <Avatar config={author.avatar} size={44} /> : <View style={styles.goneAvatar} />}
+      {author ? <Avatar config={author.avatar} size={32} /> : <View style={styles.goneAvatar} />}
       <View style={styles.botBody}>
         {showName && <Text style={styles.author}>{author?.name ?? 'Former teammate'}</Text>}
         <View style={[styles.bubble, styles.botBubble]}>
@@ -287,10 +284,6 @@ export function ChatScreen({
   const hasMessages = entries?.some((entry) => !isNotice(entry)) ?? false;
   const empty = entries !== undefined && entries.length === 0 && !busy;
   const placeholder = isRoom ? 'Message the room, or @name' : `Message ${title}`;
-  // The table scene, in whole points per pixel. It stays narrower than a phone
-  // screen so that it leaves most of the height to the messages.
-  const sceneScale = Math.max(1, Math.min(3, Math.floor(width / roomSceneWidth(members.length))));
-
   return (
     <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -298,6 +291,7 @@ export function ChatScreen({
         <IconButton onPress={leave} label="Back">
           <BackIcon />
         </IconButton>
+        {!isRoom && <Avatar config={chat.bot.avatar} size={36} />}
         <View style={styles.title}>
           <Text style={styles.titleName} numberOfLines={1}>
             {title}
@@ -317,46 +311,9 @@ export function ChatScreen({
         </Pressable>
       </View>
 
-      {!isRoom && !keyboardOpen && (
-        <View style={styles.strip} pointerEvents="none">
-          <View style={styles.stripWall}>
-            {Array.from({ length: Math.ceil(width / 64) }, (_, i) => (
-              <View key={i} style={styles.stripStripe} />
-            ))}
-          </View>
-          <View style={styles.stripLedge} />
-          <View style={styles.stripWindow}>
-            <PixelCanvas width={30} height={24} scale={2}>
-              <WindowArt hour={new Date().getHours()} />
-            </PixelCanvas>
-          </View>
-          <View style={styles.stripPlant}>
-            <PixelCanvas width={16} height={26} scale={2}>
-              <PlantArt />
-            </PixelCanvas>
-          </View>
-          <View style={styles.stripDesk}>
-            <DeskArt bot={chat.bot} busy={busy} scale={3} mood={busy ? 'happy' : moodFor(false, new Date().getHours())} />
-          </View>
-        </View>
-      )}
-
       {isRoom && sceneShown && (
         <View style={styles.stage}>
-          {/* The room's wall and skirting board carry on to the screen edges, beside the picture. */}
-          <View style={styles.stageWall} pointerEvents="none">
-            <View style={{ height: 26 * sceneScale, backgroundColor: '#efe2c6' }} />
-            <View style={{ height: 4 * sceneScale, backgroundColor: '#b8733e', borderColor: colors.ink, borderTopWidth: sceneScale, borderBottomWidth: sceneScale }} />
-          </View>
-          <View>
-            <RoomScene
-              name={chat.room.name}
-              members={members}
-              speakingId={turn?.authorId ?? null}
-              onPick={mention}
-              scale={sceneScale}
-            />
-          </View>
+          <RoomScene members={members} speakingId={turn?.authorId ?? null} onPick={mention} />
         </View>
       )}
       {isRoom && (
@@ -506,21 +463,23 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     backgroundColor: colors.card,
     borderBottomWidth: LINE,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.border,
   },
   title: { flex: 1, marginLeft: 4 },
-  titleName: { fontFamily: fonts.label, fontSize: 12, color: colors.ink },
+  titleName: { fontFamily: fonts.labelBold, fontSize: 16, color: colors.ink },
   titleSub: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   feedback: {
     paddingVertical: 5,
-    paddingHorizontal: 9,
-    backgroundColor: colors.ink,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.card,
     marginLeft: 2,
     marginRight: 4,
   },
-  feedbackText: { color: colors.white, fontFamily: fonts.body, fontSize: 13, },
-  stage: { alignItems: 'center', backgroundColor: '#a9bfd6', borderBottomWidth: LINE, borderBottomColor: colors.ink },
-  stageWall: { position: 'absolute', top: 0, left: 0, right: 0 },
+  feedbackText: { color: colors.ink, fontFamily: fonts.label, fontSize: 12 },
+  stage: { paddingVertical: 6, backgroundColor: '#fbfaf8', borderBottomWidth: LINE, borderBottomColor: colors.border },
   stageBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -529,11 +488,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     backgroundColor: colors.sand,
     borderBottomWidth: LINE,
-    borderBottomColor: colors.ink,
+    borderBottomColor: colors.border,
   },
   stageBarText: { fontFamily: fonts.label, fontSize: 11, color: colors.muted },
-  banner: { backgroundColor: colors.yellow, paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.ink },
-  bannerText: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  banner: { backgroundColor: '#fff7e0', paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: LINE, borderBottomColor: colors.border },
+  bannerText: { fontFamily: fonts.body, fontSize: 14, color: '#5c4300' },
   scroll: { padding: 14, gap: 12, flexGrow: 1 },
   status: { textAlign: 'center', color: colors.muted, marginTop: 20 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 24, paddingHorizontal: 12 },
@@ -543,32 +502,20 @@ const styles = StyleSheet.create({
   botRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginRight: 24 },
   botBody: { flex: 1, alignItems: 'flex-start', gap: 3 },
   author: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
-  goneAvatar: { width: 44, height: 44, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.sand },
+  goneAvatar: { width: 44, height: 44, borderWidth: 3, borderColor: colors.border, backgroundColor: colors.sand },
   bubble: {
-    paddingVertical: 9,
-    paddingHorizontal: 13,
-    borderWidth: LINE,
-    borderColor: colors.ink,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 16,
     maxWidth: '100%',
-    shadowColor: colors.ink,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
   },
-  botBubble: { backgroundColor: colors.white },
-  userBubble: { backgroundColor: colors.coralSoft },
-  userText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.ink },
+  botBubble: { backgroundColor: colors.bubble, borderTopLeftRadius: 4 },
+  userBubble: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
+  userText: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.white },
   typingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 4 },
   typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12 },
-  typingDot: { width: 6, height: 6, backgroundColor: colors.ink },
+  typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8a8690' },
   typingText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
-  strip: { height: 104, overflow: 'hidden', backgroundColor: colors.floor, borderBottomWidth: LINE, borderBottomColor: colors.ink },
-  stripWall: { position: 'absolute', top: 0, left: 0, right: 0, height: 56, flexDirection: 'row', backgroundColor: colors.wall },
-  stripStripe: { width: 32, marginLeft: 32, backgroundColor: colors.wallStripe },
-  stripLedge: { position: 'absolute', top: 56, left: 0, right: 0, height: 20, backgroundColor: colors.baseboard, borderTopWidth: 4, borderBottomWidth: 4, borderColor: colors.ink },
-  stripWindow: { position: 'absolute', left: 16, top: -6 },
-  stripPlant: { position: 'absolute', right: 20, bottom: 4 },
-  stripDesk: { position: 'absolute', left: '50%', bottom: -22, marginLeft: -60 },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   error: {
     color: colors.red,

@@ -15,9 +15,9 @@ The web app (`../src`, `../worker`) needs a server. The phone app does not: the 
 | `worker/conversation.ts`, `src/avatar.ts` | `src/core/conversation.ts`, `src/core/avatar.ts` | Copies. Keep them in step. |
 | `src/store.ts` | `src/store.ts` | Same hook, imports the engine. |
 | `worker/hr.ts`, `src/hr.ts`, `src/components/HrPane.tsx` | `src/core/hr.ts`, `src/hr.ts`, `src/screens/HrScreen.tsx` | Hiring through Harper from HR. `core/hr.ts` is a copy of `worker/hr.ts`; the chat is kept in the settings table instead of localStorage. |
-| `src/pixel/*`, `src/components/*` | `src/pixel/*`, `src/ui/*`, `src/screens/*` | Same drawings in react-native-svg; screens rebuilt with React Native views. Teammates are pixel game characters drawn from `../shared/heroes.ts` (`src/pixel/character.tsx` places them); old person and cat avatars are converted by `../shared/avatar.ts`. |
-| `src/components/Look.tsx` | `src/ui/Look.tsx` | The look preview, Surprise me and pickers on the hire sheet. |
-| VT323 and Silkscreen from @fontsource | `fonts` in `src/ui/theme.ts`, loaded with `useFonts` in `App.tsx` | Body text in `fonts.body` (VT323), labels, headings and buttons in `fonts.label` (Silkscreen). Square corners, 3pt ink borders. |
+| `src/components/*` | `src/ui/*`, `src/screens/*` | Screens rebuilt with React Native views. Teammates are smooth vector heads drawn from `../shared/faces.ts` (`src/components/Face.tsx` on the web, `src/ui/Face.tsx` here); old person and cat avatars are converted by `../shared/avatar.ts`. |
+| `src/components/Look.tsx` | `src/ui/Look.tsx` | The look preview, Shuffle look and pickers on the hire sheet. |
+| Inter from @fontsource-variable | `fonts` in `src/ui/theme.ts`, loaded with `useFonts` in `App.tsx` | Inter everywhere. Calm office look: white cards on warm grey, 1pt borders, rounded corners, one indigo accent (`colors.accent`). |
 
 `../shared/types.ts` is imported by both (see `metro.config.js`). When a feature changes in the web app, make the same change here, and the other way round.
 
