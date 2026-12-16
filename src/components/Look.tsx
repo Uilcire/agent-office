@@ -1,20 +1,21 @@
-// Picking a teammate's look: a live preview of the cat at its desk, a big
-// "Surprise me" button, a staff badge, and the breed, coat, eyes, collar and
-// extra pickers. Used by the hiring form and by HR's candidate card.
+// Picking a teammate's look: a live preview of them at their desk, a big
+// "Surprise me" button, a staff badge, and the character and signature color
+// pickers. Used by the hiring form and by HR's candidate card.
 
-import { BREEDS, CAT_EXTRAS, type AvatarConfig } from "../../shared/types";
-import { COAT_CHOICES, COLLAR_CHOICES, EXTRA_LABELS, EYE_CHOICES, randomAvatar } from "../avatar";
-import { CatSprite, breedName, tintOf } from "../pixel/character";
+import { CHARACTERS, type AvatarConfig } from "../../shared/types";
+import { heroName } from "../../shared/heroes";
+import { COLOR_CHOICES, randomAvatar } from "../avatar";
+import { HeroSprite, characterName, tintOf } from "../pixel/character";
 import { WindowArt } from "../pixel/props";
 import { PixelCanvas } from "../pixel/sprite";
 import { DeskArt } from "./Office";
 
-/** The cat at a desk in a slice of the office, with its name on the desk. */
+/** The teammate at a desk in a slice of the office, with their name on the desk. */
 export function LookPreview({
   look,
   name,
   role,
-  sign = "Up for adoption",
+  sign = "Now hiring",
 }: {
   look: AvatarConfig;
   name: string;
@@ -55,23 +56,23 @@ export function SurpriseButton({ onShuffle, hint = true }: { onShuffle: () => vo
         </svg>
         <span>Surprise me</span>
       </button>
-      {hint && <p className="surprise-hint">Shuffles the breed, coat, collar and extra.</p>}
+      {hint && <p className="surprise-hint">Shuffles the character and color.</p>}
     </>
   );
 }
 
-/** A name tag with the cat's face. */
+/** A name tag with the teammate's face. */
 export function StaffBadge({ look, name, role }: { look: AvatarConfig; name: string; role: string }) {
   return (
     <div className="staff-badge px">
       <div className="staff-badge-face" style={{ background: tintOf(look) }}>
-        <CatSprite config={look} crop="face" px={3} />
+        <HeroSprite config={look} crop="face" px={3} />
       </div>
       <div className="staff-badge-text">
         <div className="staff-badge-tag">Staff badge</div>
         <div className="staff-badge-name">{name || "New teammate"}</div>
         <div className="staff-badge-role">
-          {role || "No job yet"} · {breedName(look.breed)}
+          {role || "No job yet"} · {characterName(look)}
         </div>
       </div>
     </div>
@@ -111,75 +112,34 @@ function Swatches({
   );
 }
 
-/** Every control for a cat's look. */
+/** Every control for a teammate's look. */
 export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: (look: AvatarConfig) => void }) {
   const set = (part: Partial<AvatarConfig>) => onChange({ ...look, ...part });
   return (
     <div className="look-pickers">
       <div className="look-group">
-        <h3 className="look-label">Breed</h3>
-        <div className="breed-tiles" role="radiogroup" aria-label="Breed">
-          {BREEDS.map((breed) => (
+        <h3 className="look-label">Character</h3>
+        <div className="character-tiles" role="radiogroup" aria-label="Character">
+          {CHARACTERS.map((character) => (
             <button
-              key={breed}
+              key={character}
               type="button"
               role="radio"
-              aria-checked={look.breed === breed}
-              className={`breed-tile px${look.breed === breed ? " is-on" : ""}`}
-              // A new breed starts in its own colors.
-              onClick={() => set({ breed, coat: "", eyes: "" })}
+              aria-checked={look.character === character}
+              className={`character-tile px${look.character === character ? " is-on" : ""}`}
+              onClick={() => set({ character })}
             >
-              <CatSprite config={{ ...look, breed, coat: "", eyes: "", extra: "none" }} crop="face" px={3} />
-              <span>{breedName(breed)}</span>
+              <HeroSprite config={{ ...look, character }} crop="face" px={4} />
+              <span>{heroName(character)}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="look-split">
-        <div className="look-group look-wide">
-          <h3 className="look-label">Coat</h3>
-          <div className="look-row">
-            <button
-              type="button"
-              className={`look-default px${look.coat === "" ? " is-on" : ""}`}
-              aria-pressed={look.coat === ""}
-              onClick={() => set({ coat: "", eyes: "" })}
-            >
-              Breed colors
-            </button>
-            <Swatches label="Coat" what="coat" choices={COAT_CHOICES} value={look.coat} onPick={(coat) => set({ coat })} />
-          </div>
-        </div>
-        <div className="look-group">
-          <h3 className="look-label">Eyes</h3>
-          <Swatches label="Eyes" what="eyes" choices={EYE_CHOICES} value={look.eyes} onPick={(eyes) => set({ eyes })} />
-        </div>
-      </div>
-
-      <div className="look-split">
-        <div className="look-group look-wide">
-          <h3 className="look-label">Collar</h3>
-          <Swatches label="Collar" what="collar" choices={COLLAR_CHOICES} value={look.collar} onPick={(collar) => set({ collar })} />
-          <p className="field-hint">Their signature color, in the office and in chat.</p>
-        </div>
-        <div className="look-group">
-          <h3 className="look-label">Extra</h3>
-          <div className="pills" role="radiogroup" aria-label="Extra">
-            {CAT_EXTRAS.map((extra) => (
-              <button
-                key={extra}
-                type="button"
-                role="radio"
-                aria-checked={look.extra === extra}
-                className={`chip${look.extra === extra ? " is-on" : ""}`}
-                onClick={() => set({ extra })}
-              >
-                {EXTRA_LABELS[extra]}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="look-group">
+        <h3 className="look-label">Signature color</h3>
+        <Swatches label="Signature color" what="color" choices={COLOR_CHOICES} value={look.color} onPick={(color) => set({ color })} />
+        <p className="field-hint">Worn on their clothes, and used for them in chat.</p>
       </div>
     </div>
   );
@@ -189,7 +149,7 @@ export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: 
 export function shuffled(look: AvatarConfig): AvatarConfig {
   for (let i = 0; i < 5; i++) {
     const next = randomAvatar();
-    if (next.breed !== look.breed) return next;
+    if (next.character !== look.character) return next;
   }
   return randomAvatar();
 }

@@ -170,9 +170,7 @@ export function App() {
     <nav className={className} aria-label="Main">
       {className === "rail" && (
         <span className="rail-logo" aria-hidden="true">
-          <svg width="27" height="21" viewBox="0 0 9 7" shapeRendering="crispEdges">
-            <path fill="currentColor" d="M2 0h2v2h-2zM5 0h2v2h-2zM0 2h2v2h-2zM7 2h2v2h-2zM3 3h3v1h-3zM2 4h5v2h-5zM3 6h3v1h-3z" />
-          </svg>
+          <OfficeIcon size={27} />
         </span>
       )}
       {NAV.map(({ view: target, label, icon: IconFor }) => {
@@ -201,10 +199,10 @@ export function App() {
             className={`nav-btn${hiring ? " is-on" : ""}`}
             onClick={talkToHr}
             aria-current={hiring ? "page" : undefined}
-            title="Adopt"
+            title="Hire"
           >
             <PlusIcon />
-            <span>Adopt</span>
+            <span>Hire</span>
           </button>,
           button,
         ];

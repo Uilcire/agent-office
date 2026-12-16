@@ -81,7 +81,7 @@ async function parseBotInput(database: D1Database, b: Record<string, unknown>): 
   const model = text(b.model, "Model", LIMITS.model, providerId !== null);
 
   const name = text(b.name, "Name", LIMITS.name);
-  // An old-style look (a person) becomes a cat; the name picks its breed.
+  // An old-style look (a person or a cat) becomes a character; the name picks which.
   const parsedAvatar = normalizeAvatar(b.avatar, name);
   return {
     name,

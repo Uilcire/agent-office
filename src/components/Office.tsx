@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import type { Bot, Room } from "../../shared/types";
-import { Cat, CatSprite, type CatMood } from "../pixel/character";
+import { Hero, HeroSprite, type Mood } from "../pixel/character";
 import {
-  CatBedArt,
-  CatGrassArt,
-  CatTreeArt,
+  BookcaseArt,
+  CoffeeArt,
+  CoolerArt,
   DeskItemArt,
-  FoodBowlsArt,
   LaptopArt,
   PictureArt,
-  ScratchPostArt,
+  PlantArt,
   ShelfArt,
   TalkBubbleArt,
   WindowArt,
@@ -25,16 +24,16 @@ function hash(text: string): number {
 
 // ---------- desks ----------
 
-/** How a cat at its desk looks right now. */
-export function moodFor(typing: boolean, hour: number): CatMood {
+/** How a teammate at their desk looks right now. */
+export function moodFor(typing: boolean, hour: number): Mood {
   if (typing) return "happy";
   // After hours the office naps.
   return hour >= 23 || hour < 6 ? "asleep" : "awake";
 }
 
 /**
- * A desk seen from the front, 40 x 40: the chair behind, the cat, then the
- * desk with a laptop and one small thing on it. The cat's paws rest on the
+ * A desk seen from the front, 40 x 40: the chair behind, the teammate, then the
+ * desk with a laptop and one small thing on it. Their hands rest on the
  * desk edge. Also used for the desk strip at the top of a chat.
  */
 export function DeskArt({
@@ -45,7 +44,7 @@ export function DeskArt({
 }: {
   bot: Pick<Bot, "id" | "avatar"> | null;
   busy: boolean;
-  mood?: CatMood;
+  mood?: Mood;
   className?: string;
 }) {
   return (
@@ -54,7 +53,7 @@ export function DeskArt({
       <Box x={8} y={13} w={24} h={12} fill={bot ? "#7a6f8a" : "#b3abbf"} />
       {bot ? (
         <g className={busy ? "px-bob" : mood === "asleep" ? undefined : "px-breathe"}>
-          <Cat config={bot.avatar} mood={mood} crop="seated" x={6} y={0} idle />
+          <Hero config={bot.avatar} mood={mood} crop="seated" x={6} y={0} idle />
         </g>
       ) : (
         <>
@@ -97,7 +96,7 @@ function Desk({
       type="button"
       className={`desk${selected ? " is-selected" : ""}`}
       onClick={onOpen}
-      aria-label={`${bot === HR_BOT ? "Adopt through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : mood === "asleep" ? ", napping" : unread ? ", new reply" : ""}`}
+      aria-label={`${bot === HR_BOT ? "Hire through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : mood === "asleep" ? ", napping" : unread ? ", new reply" : ""}`}
     >
       <DeskArt bot={bot} busy={typing} mood={mood} />
       {bubble && (
@@ -119,12 +118,12 @@ function EmptyDesk({ onHire, first }: { onHire: () => void; first: boolean }) {
       <DeskArt bot={null} busy={false} />
       {first && (
         <span className="desk-bubble desk-bubble-hint" aria-hidden="true">
-          This desk is free. Ask {HR_BOT.name} to find a cat for it!
+          This desk is free. Ask {HR_BOT.name} to hire someone for it!
         </span>
       )}
       <span className="desk-plate">
-        <span className="desk-name">Adopt</span>
-        <span className="desk-role">Ask HR for a cat</span>
+        <span className="desk-name">Hire</span>
+        <span className="desk-role">Ask HR to hire</span>
       </span>
     </button>
   );
@@ -182,7 +181,7 @@ export function OfficeView({
         <div className="wall-item wall-board">
           <span className="wall-board-title">{officeName}</span>
           <span className="wall-board-sub">
-            {bots.length === 0 ? "Now adopting" : `${bots.length} teammate${bots.length === 1 ? "" : "s"}`}
+            {bots.length === 0 ? "Now hiring" : `${bots.length} teammate${bots.length === 1 ? "" : "s"}`}
           </span>
         </div>
         <div className="wall-item wall-clock" aria-hidden="true">
@@ -198,20 +197,17 @@ export function OfficeView({
       <div className="office-baseboard" />
       <div className="office-floor">
         <div className="office-furniture" aria-hidden="true">
-          <PixelCanvas width={16} height={26} className="furniture furniture-grass">
-            <CatGrassArt />
+          <PixelCanvas width={16} height={26} className="furniture furniture-plant">
+            <PlantArt />
           </PixelCanvas>
-          <PixelCanvas width={22} height={28} className="furniture furniture-tree">
-            <CatTreeArt />
+          <PixelCanvas width={22} height={28} className="furniture furniture-bookcase">
+            <BookcaseArt />
           </PixelCanvas>
-          <PixelCanvas width={24} height={12} className="furniture furniture-bed">
-            <CatBedArt />
+          <PixelCanvas width={26} height={24} className="furniture furniture-coffee">
+            <CoffeeArt />
           </PixelCanvas>
-          <PixelCanvas width={26} height={24} className="furniture furniture-bowls">
-            <FoodBowlsArt />
-          </PixelCanvas>
-          <PixelCanvas width={14} height={28} className="furniture furniture-post">
-            <ScratchPostArt />
+          <PixelCanvas width={14} height={28} className="furniture furniture-cooler">
+            <CoolerArt />
           </PixelCanvas>
         </div>
 
@@ -251,7 +247,7 @@ export function OfficeView({
                   >
                     <span className="room-card-wall">
                       {members.slice(0, 4).map((bot) => (
-                        <CatSprite key={bot.id} config={bot.avatar} crop="face" px={3} mood={bot === speaker ? "happy" : "awake"} />
+                        <HeroSprite key={bot.id} config={bot.avatar} crop="face" px={3} mood={bot === speaker ? "happy" : "awake"} />
                       ))}
                     </span>
                     <span className="room-card-ledge" />

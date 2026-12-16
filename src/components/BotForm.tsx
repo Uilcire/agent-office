@@ -14,7 +14,7 @@ import {
 } from "../../shared/types";
 import { ApiError, api } from "../api";
 import { randomAvatar } from "../avatar";
-import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./CatLook";
+import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { ResumeSections } from "./HrPane";
 import { Modal } from "./Modal";
 
@@ -156,8 +156,8 @@ export function BotForm({
 
   return (
     <Modal
-      title={bot ? `Edit ${bot.name}` : "Adopt a cat"}
-      subtitle={bot ? "Change their look, job or brain." : "Pick a cat, give them a desk and a job. They start today."}
+      title={bot ? `Edit ${bot.name}` : "Hire a teammate"}
+      subtitle={bot ? "Change their look, job or brain." : "Pick a character, give them a desk and a job. They start today."}
       size="wide"
       onClose={onClose}
       footer={
@@ -172,14 +172,14 @@ export function BotForm({
             Cancel
           </button>
           <button type="submit" form={formId} className="btn btn-primary" disabled={!ready || saving}>
-            {saving ? "Saving…" : bot ? "Save" : "Adopt"}
+            {saving ? "Saving…" : bot ? "Save" : "Hire"}
           </button>
         </>
       }
     >
       <div className="hire-layout">
         <aside className="hire-aside">
-          <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? "On the team" : "Up for adoption"} />
+          <LookPreview look={avatar} name={name.trim()} role={role.trim()} sign={bot ? "On the team" : "Now hiring"} />
           <SurpriseButton onShuffle={() => setAvatar((current) => shuffled(current))} />
           <StaffBadge look={avatar} name={name.trim()} role={role.trim()} />
         </aside>

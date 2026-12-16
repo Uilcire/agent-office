@@ -2,8 +2,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
-import { Avatar, breedName } from "../pixel/character";
-import { CatTreeArt, WindowArt } from "../pixel/props";
+import { Avatar, characterName } from "../pixel/character";
+import { PlantArt, WindowArt } from "../pixel/props";
 import { PixelCanvas } from "../pixel/sprite";
 import { isNotice, type ChatEntry, type Turn } from "../store";
 import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon, StopIcon } from "./Icons";
@@ -152,7 +152,7 @@ export function ChatPane({
   } else {
     const provider = providers.find((p) => p.id === chat.bot.providerId);
     const model = CLAUDE_MODELS.find((m) => m.id === chat.bot.model)?.label.replace("Claude ", "") ?? chat.bot.model;
-    subtitle = `${chat.bot.role} · ${breedName(chat.bot.avatar.breed)}`;
+    subtitle = `${chat.bot.role} · ${characterName(chat.bot.avatar)}`;
     brain = provider ? `Thinks with ${provider.name} · ${model}` : "Demo mode";
   }
 
@@ -245,8 +245,8 @@ export function ChatPane({
           <PixelCanvas width={30} height={24} className="chat-strip-window">
             <WindowArt hour={hour} />
           </PixelCanvas>
-          <PixelCanvas width={22} height={28} className="chat-strip-plant">
-            <CatTreeArt />
+          <PixelCanvas width={16} height={26} className="chat-strip-plant">
+            <PlantArt />
           </PixelCanvas>
           <div className="chat-strip-desk">
             <DeskArt bot={chat.bot} busy={busy} mood={busy ? "happy" : moodFor(false, hour)} />
