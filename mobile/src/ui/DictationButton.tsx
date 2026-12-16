@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recording: { backgroundColor: colors.coral },
-  time: { position: 'absolute', bottom: 2, fontFamily: fonts.label, fontSize: 7, color: colors.ink },
+  time: { position: 'absolute', bottom: 2, fontFamily: fonts.label, fontSize: 11, color: colors.ink },
 });

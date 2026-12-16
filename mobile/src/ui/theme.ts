@@ -22,11 +22,11 @@ export const colors = {
   rug: '#cfe7df',
 };
 
-/** Pixel fonts, loaded in App.tsx: VT323 for body text, Silkscreen for labels, headings and buttons. */
+/** Inter, loaded in App.tsx: regular for body text, semibold and bold for labels, headings and buttons. */
 export const fonts = {
-  body: 'VT323_400Regular',
-  label: 'Silkscreen_400Regular',
-  labelBold: 'Silkscreen_700Bold',
+  body: 'Inter_400Regular',
+  label: 'Inter_600SemiBold',
+  labelBold: 'Inter_700Bold',
 };
 
 export const LINE = 3;
@@ -35,8 +35,8 @@ export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   h1: { fontFamily: fonts.label, fontSize: 19, color: colors.ink },
   h2: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
-  text: { fontFamily: fonts.body, fontSize: 20, color: colors.ink, lineHeight: 23 },
-  muted: { fontFamily: fonts.body, fontSize: 18, color: colors.muted, lineHeight: 21 },
+  text: { fontFamily: fonts.body, fontSize: 16, color: colors.ink, lineHeight: 22 },
+  muted: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, lineHeight: 20 },
   card: {
     backgroundColor: colors.card,
     borderWidth: LINE,
@@ -48,6 +48,6 @@ export const ui = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 0,
   },
-  error: { color: colors.red, fontFamily: fonts.body, fontSize: 18 },
-  notice: { color: colors.teal, fontFamily: fonts.body, fontSize: 18 },
+  error: { color: colors.red, fontFamily: fonts.body, fontSize: 14 },
+  notice: { color: colors.teal, fontFamily: fonts.body, fontSize: 14 },
 });
