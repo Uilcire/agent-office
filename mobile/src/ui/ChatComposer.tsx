@@ -137,8 +137,8 @@ export function ChatComposer({
               accessibilityLabel={busy ? 'Stop the replies' : 'Hold to talk'}
               accessibilityHint={busy ? undefined : 'Hold while you speak, let go to send'}
             >
-              {busy ? <StopIcon size={16} color={colors.white} /> : <MicIcon size={18} />}
-              <Text style={[styles.barText, busy && { color: colors.white }]} numberOfLines={1}>
+              {busy ? <StopIcon size={16} color={colors.white} /> : <MicIcon size={18} color={recording || cancelling ? colors.white : colors.ink} />}
+              <Text style={[styles.barText, (busy || recording || cancelling) && { color: colors.white }]} numberOfLines={1}>
                 {barLabel}
               </Text>
             </View>
@@ -178,7 +178,7 @@ export function ChatComposer({
                 onPress={() => onSubmit(draft)}
                 accessibilityLabel="Send"
               >
-                <SendIcon />
+                <SendIcon color={colors.white} />
               </Pressable>
             )}
             <Pressable
@@ -200,7 +200,7 @@ export function ChatComposer({
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.card, borderTopWidth: LINE, borderTopColor: colors.ink },
+  wrap: { backgroundColor: colors.card, borderTopWidth: LINE, borderTopColor: colors.border },
   note: { paddingHorizontal: 14, paddingTop: 6, color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10 },
   bar: {
@@ -211,15 +211,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.borderStrong,
+    borderRadius: 14,
     backgroundColor: colors.white,
     shadowColor: colors.ink,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
-  barRecording: { backgroundColor: colors.coral, shadowOpacity: 0, transform: [{ translateY: 2 }] },
-  barCancel: { backgroundColor: colors.red },
+  barRecording: { backgroundColor: colors.accent, borderColor: colors.accent, shadowOpacity: 0 },
+  barCancel: { backgroundColor: colors.red, borderColor: colors.red },
   barBusy: { backgroundColor: colors.ink },
   barText: { fontFamily: fonts.label, fontSize: 16, color: colors.ink },
   bubble: {
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderRadius: 22,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
@@ -238,9 +239,10 @@ const styles = StyleSheet.create({
     maxHeight: 150,
     minHeight: 44,
     borderWidth: LINE,
-    borderColor: colors.ink,
+    borderColor: colors.borderStrong,
+    borderRadius: 14,
     backgroundColor: colors.white,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 10,
     fontFamily: fonts.body,
@@ -250,9 +252,8 @@ const styles = StyleSheet.create({
   send: {
     width: 44,
     height: 44,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.coral,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

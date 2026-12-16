@@ -1,6 +1,6 @@
 # Agent Office
 
-A little pixel-art office: each desk is an AI teammate with its own name, job, personality and look (one of 24 pixel game characters, from a mustached analyst to a wizard, a robot or an alligator, worn in their signature color). Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and answer in turn.
+A calm little office app: each card is an AI teammate with its own name, job, personality and look (one of 24 character avatars, from a mustached analyst to a wizard, a robot or an alligator, in their signature color). Click a card (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates answer in turn.
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
@@ -42,7 +42,7 @@ The microphone next to the chat input turns speech into text. Tap it, talk, tap 
 | Path | What it is |
 | --- | --- |
 | `src/` | The web app (React): the office floor, chat, forms, settings |
-| `src/pixel/` | The pixel art: the character sprite (`character.tsx`, drawn from `shared/heroes.ts`), furniture, and the helpers that draw them |
+| `src/components/Face.tsx` | A teammate's avatar, drawn from the vector heads in `shared/faces.ts` |
 | `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), the HR interviewer (`hr.ts`) |
 | `shared/types.ts` | Types and constants used by both sides, and by the phone app |
 | `shared/speech.ts` | Dictation: which speech-to-text APIs exist and which saved provider each one uses |
@@ -71,6 +71,6 @@ npm run build
 ## Milestones
 
 1. **Office, bots and chat, running locally** (done): hire, edit and remove teammates, one-to-one streaming chat, phone layout.
-2. **Any provider, pixel art, meeting rooms** (done): several AI providers, pixel-art characters and office, group rooms shown as a conference room.
+2. **Any provider, characters, meeting rooms** (done): several AI providers, character avatars (pixel art at first, smooth vector heads since December 2026), group rooms.
 3. **Remote access**: sign-in, deploy to Cloudflare so it runs on a server and works from anywhere, install to the iPhone home screen.
 4. **Tools and memory**: web search, working on tasks together, a separate memory for each teammate.
