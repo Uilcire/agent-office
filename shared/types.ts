@@ -1,36 +1,39 @@
 // Types and constants shared by the server (worker/) and the web client (src/).
 
-/** The cat breeds a teammate can be. The drawings are in src/pixel/character.tsx. */
-export const BREEDS = [
-  "ginger",
-  "tuxedo",
-  "siamese",
-  "calico",
-  "mainecoon",
-  "scottish",
-  "sphynx",
-  "persian",
-  "bombay",
-  "bengal",
-  "ragdoll",
-  "british",
+/** The pixel game characters a teammate can be. The drawings are in shared/heroes.ts. */
+export const CHARACTERS = [
+  "mustache",
+  "lumberjack",
+  "manager",
+  "professor",
+  "designer",
+  "punk",
+  "dj",
+  "scholar",
+  "wizard",
+  "knight",
+  "astronaut",
+  "ninja",
+  "pirate",
+  "chef",
+  "detective",
+  "cowboy",
+  "viking",
+  "skeleton",
+  "zombie",
+  "ghost",
+  "robot",
+  "alligator",
+  "alien",
+  "cyclops",
 ] as const;
-export type Breed = (typeof BREEDS)[number];
+export type Character = (typeof CHARACTERS)[number];
 
-/** Something a cat can wear besides its collar. */
-export const CAT_EXTRAS = ["none", "bell", "bow", "glasses", "headphones"] as const;
-export type CatExtra = (typeof CAT_EXTRAS)[number];
-
-/** How a teammate looks: a pixel-art cat. Colors are "#rrggbb". */
+/** How a teammate looks: a pixel game character in their signature color ("#rrggbb"). */
 export interface AvatarConfig {
-  breed: Breed;
-  /** Fur color. Empty means the breed's own colors. */
-  coat: string;
-  /** Eye color. Empty means the breed's own color. */
-  eyes: string;
-  /** The teammate's signature color, worn as a collar. */
-  collar: string;
-  extra: CatExtra;
+  character: Character;
+  /** The teammate's signature color, worn on their clothes and used in chat. */
+  color: string;
 }
 
 export type Effort = "low" | "medium" | "high";
@@ -148,7 +151,7 @@ export interface Resume {
   skills: string[];
   /** How they behave and communicate. */
   qualities: string[];
-  /** What they may and may not work with, as agreed in the adoption chat. */
+  /** What they may and may not work with, as agreed in the hiring chat. */
   access?: string[];
   /** HR's screening note: how well they fit the role, and anything to watch. */
   screening?: string;
@@ -229,9 +232,9 @@ export type StreamEvent =
 export const HR_CHAT_ID = "hr";
 export const HR_NAME = "Harper";
 /** What HR says first. The client shows it, and HR is told that it said it. */
-export const HR_GREETING = `Meow, I'm ${HR_NAME}, the HR cat. I run adoptions here. Tell me about the cat you'd like to bring onto the team: the role, what they should be able to do, what they may and may not have access to, and the expertise they need. I'll ask a few questions, screen a candidate, and bring you their file.`;
+export const HR_GREETING = `Hi, I'm ${HR_NAME} and I run hiring here. Tell me about the teammate you'd like to bring on: the role, what they should be able to do, what they may and may not have access to, and the expertise they need. I'll ask a few questions, screen a candidate, and bring you their file.`;
 
-/** The cat HR proposes at the end of an adoption chat. The user confirms before anyone is adopted. */
+/** The candidate HR proposes at the end of a hiring chat. The user confirms before anyone is hired. */
 export interface Candidate {
   name: string;
   role: string;

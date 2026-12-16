@@ -91,7 +91,7 @@ export function ChatList({
           </button>
         )}
         <button type="button" className="btn btn-small" onClick={onHire}>
-          <PlusIcon size={16} /> Adopt
+          <PlusIcon size={16} /> Hire
         </button>
       </header>
 
@@ -114,7 +114,7 @@ export function ChatList({
         <div className="chatlist-empty">
           <p>No teammates yet.</p>
           <button type="button" className="btn btn-primary" onClick={onHire}>
-            Ask {HR_BOT.name} to adopt your first
+            Ask {HR_BOT.name} to hire your first
           </button>
         </div>
       ) : (

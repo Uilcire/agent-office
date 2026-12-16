@@ -16,13 +16,13 @@ import { randomAvatar } from "./avatar";
 import { normalizeAvatar } from "../shared/avatar";
 
 /** How HR looks. HR is built in, so this is fixed rather than stored. */
-export const HR_AVATAR: AvatarConfig = { breed: "calico", coat: "", eyes: "", collar: "#9b6fd6", extra: "glasses" };
+export const HR_AVATAR: AvatarConfig = { character: "scholar", color: "#9b6fd6" };
 
 /** HR in the shape of a teammate, for the places that draw one (the desk, the chat list). */
 export const HR_BOT: Bot = {
   id: HR_CHAT_ID,
   name: HR_NAME,
-  role: "HR cat · Adoptions",
+  role: "HR · Hiring",
   personality: "",
   avatar: HR_AVATAR,
   providerId: null,
@@ -81,7 +81,7 @@ function load(): Stored {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Partial<Stored> | null;
     const messages = Array.isArray(raw?.messages) ? raw.messages : [];
-    // A candidate saved before the office turned into cats gets a cat look.
+    // A candidate saved with an older look (a person or a cat) gets a character.
     for (const message of messages) if (message.avatar) message.avatar = normalizeAvatar(message.avatar, message.id);
     return { messages, brain: raw?.brain ?? null };
   } catch {

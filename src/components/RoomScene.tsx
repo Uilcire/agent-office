@@ -1,12 +1,12 @@
 import type { Bot } from "../../shared/types";
-import { Cat } from "../pixel/character";
+import { Hero } from "../pixel/character";
 import { ClockArt, PictureArt, TalkBubbleArt } from "../pixel/props";
 import { Box, INK, PixelCanvas, Px } from "../pixel/sprite";
 
-/** Horizontal space each seat takes, in pixel units: one cat (28) plus a gap. */
+/** Horizontal space each seat takes, in pixel units: one seat box (28) plus a gap. */
 const PITCH = 30;
 const HEIGHT = 56;
-/** Where the seated cats' heads start, and where the table top is. */
+/** Where the seats' tops start, and where the table top is. */
 const CAT_Y = 11;
 const TABLE_Y = 36;
 
@@ -16,7 +16,7 @@ function shortName(name: string): string {
 
 /**
  * The conference room: a table with every member of a room seated behind it,
- * paws up on the table. The room grows wider with more members.
+ * hands on the table. The room grows wider with more members.
  */
 export function RoomScene({
   name,
@@ -46,7 +46,7 @@ export function RoomScene({
         {onPick && <title>{`Mention ${bot.name}`}</title>}
         <Box x={x + 2} y={CAT_Y + 13} w={24} h={12} fill="#7a6f8a" />
         <g className={speaking ? "px-bob" : undefined}>
-          <Cat config={bot.avatar} crop="seated" mood={speaking ? "happy" : "awake"} x={x} y={CAT_Y} idle />
+          <Hero config={bot.avatar} crop="seated" mood={speaking ? "happy" : "awake"} x={x} y={CAT_Y} idle />
         </g>
         {speaking && <TalkBubbleArt x={x + 18} y={CAT_Y - 9} />}
         {/* A clear area so the whole seat can be clicked. */}

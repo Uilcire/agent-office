@@ -15,15 +15,15 @@ import {
 } from "../../shared/types";
 import { ApiError, api } from "../api";
 import { HR_AVATAR, type Hr, type HrBrain, type HrMessage } from "../hr";
-import { Avatar, breedName } from "../pixel/character";
-import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./CatLook";
+import { Avatar, characterName } from "../pixel/character";
+import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { Modal } from "./Modal";
 import { BackIcon, BroomIcon, CloseIcon, DiceIcon, StopIcon } from "./Icons";
 
 const STARTERS = [
-  "A blunt editor cat for my essays",
-  "A cat who helps me debug Python",
-  "A patient Spanish tutor cat for a beginner",
+  "A blunt editor for my essays",
+  "Someone who helps me debug Python",
+  "A patient Spanish tutor for a beginner",
 ];
 
 function HrText({ text }: { text: string }) {
@@ -128,13 +128,13 @@ function ResumeCard({
     try {
       await onHire();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not adopt. Try again.");
+      setError(err instanceof ApiError ? err.message : "Could not hire. Try again.");
       setHiring(false);
     }
   };
 
   return (
-    <article className="resume" aria-label={`Adoption file: ${candidate.name}, ${candidate.role}`}>
+    <article className="resume" aria-label={`Candidate file: ${candidate.name}, ${candidate.role}`}>
       <header className="resume-head">
         <div className="resume-face">
           <Avatar config={avatar} size={66} />
@@ -143,10 +143,10 @@ function ResumeCard({
           </button>
         </div>
         <div className="resume-title">
-          <span className="resume-tag">Up for adoption</span>
+          <span className="resume-tag">Candidate</span>
           <strong>{candidate.name}</strong>
           <span>
-            {candidate.role} · {breedName(avatar.breed)}
+            {candidate.role} · {characterName(avatar)}
           </span>
           <button type="button" className="link-btn" onClick={() => setStyling(true)}>
             Customise their look
@@ -177,7 +177,7 @@ function ResumeCard({
       )}
       <footer className="resume-foot">
         <button type="button" className="btn btn-primary" onClick={() => void hire()} disabled={hiring || disabled}>
-          {hiring ? "Adopting…" : `Adopt ${candidate.name}`}
+          {hiring ? "Hiring…" : `Hire ${candidate.name}`}
         </button>
         <span className="resume-hint">
           Thinks with {brainLabel}. Want changes? Tell {HR_NAME}.
@@ -205,7 +205,7 @@ function LookDialog({
   return (
     <Modal
       title={`Customise ${name}`}
-      subtitle="Pick a cat for this desk. HR keeps the rest of the resume."
+      subtitle="Pick a character for this desk. HR keeps the rest of the resume."
       size="wide"
       onClose={onClose}
       footer={
@@ -414,10 +414,10 @@ export function HrPane({
     );
   };
 
-  const placeholder = canChat ? `Tell ${HR_NAME} about the cat you need` : `${HR_NAME} needs an AI provider first`;
+  const placeholder = canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`;
 
   return (
-    <section className={`chat chat-hr${docked ? " is-docked" : ""}`} aria-label={`Adoption chat with ${HR_NAME}`}>
+    <section className={`chat chat-hr${docked ? " is-docked" : ""}`} aria-label={`Hiring chat with ${HR_NAME}`}>
       <header className="chat-header">
         <button type="button" className="icon-btn chat-back" onClick={onClose} aria-label="Back">
           <BackIcon />
@@ -425,10 +425,10 @@ export function HrPane({
         <Avatar config={HR_AVATAR} size={44} />
         <div className="chat-title">
           <strong>{HR_NAME}</strong>
-          <span>HR cat · Adoptions</span>
+          <span>HR · Hiring</span>
         </div>
         {messages.length > 0 && (
-          <button type="button" className="icon-btn" onClick={hr.reset} aria-label="Start the adoption chat over" title="Start over">
+          <button type="button" className="icon-btn" onClick={hr.reset} aria-label="Start the hiring chat over" title="Start over">
             <BroomIcon size={19} />
           </button>
         )}
@@ -445,7 +445,7 @@ export function HrPane({
           </button>
           , or{" "}
           <button type="button" className="link-btn" onClick={onUseForm}>
-            adopt with the form
+            hire with the form
           </button>{" "}
           to try a demo teammate.
         </div>
@@ -487,7 +487,7 @@ export function HrPane({
       {providers.length > 0 && (
         <div className="chat-actions hr-actions">
           <button type="button" className="link-btn" onClick={onUseForm}>
-            Or fill in the adoption form yourself
+            Or fill in the hiring form yourself
           </button>
         </div>
       )}
