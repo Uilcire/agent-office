@@ -1198,75 +1198,88 @@ code {
   color: var(--muted);
 }
 
-.mic-btn {
-  position: relative;
+.composer.is-voice {
+  align-items: center;
+}
+
+.talk-bar {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 16px;
+  font-weight: 700;
+  /* Holding must not select text, scroll the page or open the iOS callout. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.talk-bar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.talk-bar.is-recording {
+  background: var(--coral);
+  transform: translate(0, 4px);
+}
+
+.talk-bar.is-cancel {
+  background: var(--red);
+  color: #fff;
+}
+
+.talk-bar.is-busy {
+  background: var(--ink);
+  color: var(--card);
+}
+
+.talk-bar:disabled {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.mode-bubble {
   display: grid;
   place-items: center;
-  width: 45px;
-  height: 45px;
+  align-self: flex-end;
+  width: 46px;
+  height: 46px;
   flex-shrink: 0;
+  margin-bottom: 3px;
   padding: 0;
-  border: var(--line);
-  border-radius: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
   background: var(--card);
   color: var(--ink);
 }
 
-.mic-btn.is-recording {
-  background: var(--coral);
-  animation: mic-pulse 1.2s ease-in-out infinite;
-}
-
-.mic-btn.is-working {
-  opacity: 0.6;
-}
-
-.mic-btn:disabled {
+.mode-bubble:disabled {
+  opacity: 0.4;
   cursor: default;
-}
-
-.mic-time {
-  position: absolute;
-  bottom: 3px;
-  left: 0;
-  right: 0;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-@keyframes mic-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 122, 89, 0.55);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(255, 122, 89, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mic-btn.is-recording {
-    animation: none;
-  }
 }
 
 .composer-note {
   margin: 0;
-  padding: 6px 14px 0;
-  background: var(--card);
-  border-top: var(--line);
+  padding: 4px 28px 0;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 18px;
+  text-align: center;
 }
 
 .composer-note.is-error {
   color: var(--red);
-}
-
-.composer-note + .composer {
-  border-top: none;
 }
 
 .send-btn.is-stop {

@@ -67,6 +67,13 @@ export const MicIcon = (p: Props) => (
   </Icon>
 );
 
+export const KeyboardIcon = (p: Props) => (
+  <Icon {...p}>
+    <Rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <Path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" />
+  </Icon>
+);
+
 export const StopIcon = (p: Props) => (
   <Icon {...p}>
     <Rect x="7" y="7" width="10" height="10" rx="2" fill={p.color ?? colors.ink} />

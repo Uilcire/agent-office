@@ -3,7 +3,7 @@
 // interviews and screens a candidate, and the user hires them from the card.
 
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -21,8 +21,9 @@ import { HR_AVATAR, type Hr, type HrMessage } from '../hr';
 import { Avatar, characterName } from '../pixel/character';
 import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
 import { Button, Chip, IconButton, Input, Sheet } from '../ui/controls';
-import { BackIcon, BroomIcon, DiceIcon, SendIcon, StopIcon } from '../ui/Icons';
+import { BackIcon, BroomIcon, DiceIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
+import { ChatComposer } from '../ui/ChatComposer';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
 const STARTERS = ['A blunt editor for my essays', 'Someone who helps me debug Python', 'A patient Spanish tutor for a beginner'];
@@ -391,31 +392,17 @@ export function HrScreen({
           </View>
         )}
 
-        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`}
-            placeholderTextColor="#a39aad"
-            editable={canChat}
-            multiline
-          />
-          {busy ? (
-            <Pressable style={[styles.send, styles.stop]} onPress={hr.stop} accessibilityLabel="Stop">
-              <StopIcon color={colors.white} />
-            </Pressable>
-          ) : (
-            <Pressable
-              style={[styles.send, (draft.trim() === '' || !canChat) && { opacity: 0.45 }]}
-              disabled={draft.trim() === '' || !canChat}
-              onPress={() => void submit(draft)}
-              accessibilityLabel="Send"
-            >
-              <SendIcon />
-            </Pressable>
-          )}
-        </View>
+        <ChatComposer
+          draft={draft}
+          onChangeDraft={setDraft}
+          onSubmit={(text) => void submit(text)}
+          busy={busy}
+          onStop={hr.stop}
+          disabled={!canChat}
+          placeholder={canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`}
+          providers={providers}
+          bottomInset={insets.bottom}
+        />
       </KeyboardAvoidingView>
     </View>
   );
@@ -491,30 +478,4 @@ const styles = StyleSheet.create({
   rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.35 },
   hint: { fontFamily: fonts.body, fontSize: 16, color: colors.muted },
   actions: { alignItems: 'center', paddingVertical: 6 },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    backgroundColor: colors.card,
-    borderTopWidth: LINE,
-    borderTopColor: colors.ink,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 150,
-    minHeight: 44,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.white,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 10,
-    fontFamily: fonts.body,
-    fontSize: 21,
-    color: colors.ink,
-  },
-  send: { width: 44, height: 44, borderWidth: LINE, borderColor: colors.ink, backgroundColor: colors.coral, alignItems: 'center', justifyContent: 'center' },
-  stop: { backgroundColor: colors.ink },
 });

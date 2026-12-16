@@ -28,9 +28,9 @@ import { PixelCanvas } from '../pixel/sprite';
 import { DeskArt, moodFor } from './OfficeScreen';
 import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
-import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon, SendIcon, StopIcon } from '../ui/Icons';
+import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
-import { DictationButton, type DictationNote } from '../ui/DictationButton';
+import { ChatComposer } from '../ui/ChatComposer';
 import { RoomScene, roomSceneWidth } from '../ui/RoomScene';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
@@ -156,7 +156,6 @@ export function ChatScreen({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [draft, setDraft] = useState('');
-  const [dictationNote, setDictationNote] = useState<DictationNote>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stickToBottom = useRef(true);
@@ -261,13 +260,9 @@ export function ChatScreen({
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
     setDraft('');
-    setDictationNote(null);
     stickToBottom.current = true;
   }, [chatId]);
 
-  const addDictation = (text: string) => {
-    setDraft((current) => (current.trim() === '' ? text : `${current.replace(/\s+$/, '')} ${text}`));
-  };
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
@@ -471,36 +466,18 @@ export function ChatScreen({
         </View>
       )}
 
-      {dictationNote && (
-        <Text style={[styles.dictationNote, dictationNote.error && { color: colors.red }]}>{dictationNote.text}</Text>
-      )}
-
-      <View style={[styles.composer, dictationNote && { borderTopWidth: 0 }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <TextInput
-          ref={input}
-          style={styles.input}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={placeholder}
-          placeholderTextColor="#a39aad"
-          multiline
-        />
-        <DictationButton key={chatId} providers={providers} onText={addDictation} onNote={setDictationNote} />
-        {busy ? (
-          <Pressable style={[styles.send, styles.stop]} onPress={onStop} accessibilityLabel="Stop the replies">
-            <StopIcon color={colors.white} />
-          </Pressable>
-        ) : (
-          <Pressable
-            style={[styles.send, draft.trim() === '' && { opacity: 0.45 }]}
-            disabled={draft.trim() === ''}
-            onPress={() => void submit(draft)}
-            accessibilityLabel="Send"
-          >
-            <SendIcon />
-          </Pressable>
-        )}
-      </View>
+      <ChatComposer
+        key={chatId}
+        draft={draft}
+        onChangeDraft={setDraft}
+        onSubmit={(text) => void submit(text)}
+        busy={busy}
+        onStop={onStop}
+        placeholder={placeholder}
+        providers={providers}
+        bottomInset={insets.bottom}
+        inputRef={input}
+      />
     </KeyboardAvoidingView>
     </Animated.View>
   );
@@ -604,46 +581,4 @@ const styles = StyleSheet.create({
   },
   actions: { alignItems: 'center', paddingVertical: 8 },
   quick: { gap: 8, paddingHorizontal: 12 },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    backgroundColor: colors.card,
-    borderTopWidth: LINE,
-    borderTopColor: colors.ink,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 150,
-    minHeight: 44,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.white,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 10,
-    fontFamily: fonts.body, fontSize: 21,
-    color: colors.ink,
-  },
-  send: {
-    width: 44,
-    height: 44,
-    borderWidth: LINE,
-    borderColor: colors.ink,
-    backgroundColor: colors.coral,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stop: { backgroundColor: colors.ink },
-  dictationNote: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
-    backgroundColor: colors.card,
-    borderTopWidth: LINE,
-    borderTopColor: colors.ink,
-    color: colors.muted,
-    fontFamily: fonts.body, fontSize: 17,
-  },
 });
