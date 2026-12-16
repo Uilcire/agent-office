@@ -110,7 +110,7 @@ export function RoomForm({
                   disabled={!on && full}
                   onClick={() => toggle(bot.id)}
                 >
-                  <Avatar config={bot.avatar} size={48} />
+                  <Avatar config={bot.avatar} size={44} />
                   <span className="member-text">
                     <strong>{bot.name}</strong>
                     <span>{bot.role}</span>

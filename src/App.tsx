@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Bot, BotInput, RoomInput } from "../shared/types";
+import { HR_CHAT_ID, type AvatarConfig, type Bot, type BotInput, type Candidate, type RoomInput } from "../shared/types";
 import { BotForm } from "./components/BotForm";
 import { ChatList } from "./components/ChatList";
 import { ChatPane, type OpenChat } from "./components/ChatPane";
-import { ChatIcon, GearIcon, OfficeIcon } from "./components/Icons";
+import { HrPane } from "./components/HrPane";
+import { ChatIcon, GearIcon, OfficeIcon, PlusIcon } from "./components/Icons";
 import { ConfirmDialog } from "./components/Modal";
 import { OfficeView } from "./components/Office";
 import { RoomForm } from "./components/RoomForm";
 import { SettingsView } from "./components/SettingsView";
+import { useHr } from "./hr";
 import { useOffice } from "./store";
 
 type View = "office" | "chats" | "settings";
@@ -62,6 +64,8 @@ export function App() {
 
   const { view } = route;
   const { bots, rooms, setOpenChat } = office;
+  const hr = useHr(office.providers, bots);
+  const hrOpen = route.chatId === HR_CHAT_ID;
 
   let open: OpenChat | null = null;
   const openBot = route.chatId ? bots.find((bot) => bot.id === route.chatId) : undefined;
@@ -80,8 +84,8 @@ export function App() {
 
   // Drop a chat id from the address if that teammate or room no longer exists.
   useEffect(() => {
-    if (office.status === "ready" && route.chatId && !openId) navigate(view);
-  }, [office.status, route.chatId, openId, navigate, view]);
+    if (office.status === "ready" && route.chatId && !openId && !hrOpen) navigate(view);
+  }, [office.status, route.chatId, openId, hrOpen, navigate, view]);
 
   useEffect(() => {
     document.title = office.settings.officeName;
@@ -113,6 +117,25 @@ export function App() {
   const chatView = view === "settings" ? "chats" : view;
   const openChat = (chatId: string) => navigate(chatView, chatId);
   const closeDialog = () => setDialog(null);
+  /** Hiring starts with a chat with HR, who writes up a candidate for the user to confirm. */
+  const talkToHr = () => navigate(chatView, HR_CHAT_ID);
+  const selectedId = openId ?? (hrOpen ? HR_CHAT_ID : null);
+
+  /** Hire the candidate HR wrote up. They start with the same provider and model as HR. */
+  const hireCandidate = async (candidate: Candidate, avatar: AvatarConfig) => {
+    const bot = await office.hire({
+      name: candidate.name,
+      role: candidate.role,
+      personality: candidate.personality,
+      resume: candidate.resume,
+      avatar,
+      providerId: hr.brain.providerId,
+      model: hr.brain.model.trim(),
+      effort: "low",
+    });
+    hr.reset();
+    navigate(chatView, bot.id);
+  };
 
   const dialogBot = dialog && (dialog.kind === "edit-bot" || dialog.kind === "delete-bot") ? bots.find((bot) => bot.id === dialog.id) : undefined;
   const dialogRoom =
@@ -147,28 +170,48 @@ export function App() {
     <nav className={className} aria-label="Main">
       {className === "rail" && (
         <span className="rail-logo" aria-hidden="true">
-          AO
+          <OfficeIcon size={27} />
         </span>
       )}
-      {NAV.map(({ view: target, label, icon: IconFor }) => (
-        <button
-          key={target}
-          type="button"
-          className={`nav-btn${view === target ? " is-on" : ""}${target === "settings" ? " nav-last" : ""}`}
-          onClick={() => navigate(target)}
-          aria-current={view === target ? "page" : undefined}
-          title={label}
-        >
-          <IconFor />
-          <span>{label}</span>
-          {target === "chats" && anyUnread && <i className="nav-dot" aria-label="New replies" />}
-        </button>
-      ))}
+      {NAV.map(({ view: target, label, icon: IconFor }) => {
+        // While the hiring chat is open, Hire is the lit tab, not Office or Chats.
+        const on = view === target && !(hrOpen && target !== "settings");
+        const button = (
+          <button
+            key={target}
+            type="button"
+            className={`nav-btn${on ? " is-on" : ""}${target === "settings" ? " nav-last" : ""}`}
+            onClick={() => navigate(target)}
+            aria-current={on ? "page" : undefined}
+            title={label}
+          >
+            <IconFor />
+            <span>{label}</span>
+            {target === "chats" && anyUnread && <i className="nav-dot" aria-label="New replies" />}
+          </button>
+        );
+        if (target !== "settings") return button;
+        const hiring = hrOpen && view !== "settings";
+        return [
+          <button
+            key="hire"
+            type="button"
+            className={`nav-btn${hiring ? " is-on" : ""}`}
+            onClick={talkToHr}
+            aria-current={hiring ? "page" : undefined}
+            title="Hire"
+          >
+            <PlusIcon />
+            <span>Hire</span>
+          </button>,
+          button,
+        ];
+      })}
     </nav>
   );
 
   return (
-    <div className={`app${open ? " has-chat" : ""}`}>
+    <div className={`app${open || (hrOpen && view !== "settings") ? " has-chat" : ""}`}>
       {nav("rail")}
 
       <main className={`main view-${view}`}>
@@ -180,9 +223,10 @@ export function App() {
             typingBots={office.typingBots}
             speaking={speaking}
             unread={office.unread}
-            selectedId={openId}
+            selectedId={selectedId}
+            hrBusy={hr.reply !== undefined}
             onOpenChat={openChat}
-            onHire={() => setDialog({ kind: "hire" })}
+            onHire={talkToHr}
             onNewRoom={() => setDialog({ kind: "new-room" })}
           />
         )}
@@ -193,9 +237,10 @@ export function App() {
             rooms={rooms}
             streaming={office.streaming}
             unread={office.unread}
-            selectedId={openId}
+            selectedId={selectedId}
+            hrBusy={hr.reply !== undefined}
             onOpenChat={openChat}
-            onHire={() => setDialog({ kind: "hire" })}
+            onHire={talkToHr}
             onNewRoom={() => setDialog({ kind: "new-room" })}
           />
         )}
@@ -230,7 +275,19 @@ export function App() {
           />
         )}
 
-        {view === "chats" && !open && (
+        {view !== "settings" && hrOpen && (
+          <HrPane
+            hr={hr}
+            providers={office.providers}
+            docked={view === "office"}
+            onHire={hireCandidate}
+            onUseForm={() => setDialog({ kind: "hire" })}
+            onClose={() => navigate(view)}
+            onOpenSettings={() => navigate("settings")}
+          />
+        )}
+
+        {view === "chats" && !open && !hrOpen && (
           <div className="chat-placeholder">
             <ChatIcon size={40} />
             <p>Pick a teammate or a room to start chatting.</p>

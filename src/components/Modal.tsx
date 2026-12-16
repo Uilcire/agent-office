@@ -4,16 +4,19 @@ import { CloseIcon } from "./Icons";
 /** A dialog that becomes a bottom sheet on small screens. Escape or the backdrop closes it. */
 export function Modal({
   title,
+  subtitle,
   onClose,
   children,
   footer,
   size = "medium",
 }: {
   title: string;
+  /** A line under the title. */
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "small" | "medium";
+  size?: "small" | "medium" | "wide";
 }) {
   const panel = useRef<HTMLDivElement>(null);
 
@@ -35,7 +38,10 @@ export function Modal({
     >
       <div className={`modal modal-${size}`} role="dialog" aria-modal="true" aria-label={title} ref={panel} tabIndex={-1}>
         <header className="modal-header">
-          <h2>{title}</h2>
+          <div className="modal-title">
+            <h2>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <CloseIcon size={19} />
           </button>
