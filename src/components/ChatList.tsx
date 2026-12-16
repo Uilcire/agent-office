@@ -1,5 +1,5 @@
 import type { Bot, MessagePreview, Room } from "../../shared/types";
-import { Avatar } from "../pixel/character";
+import { Avatar } from "./Face";
 import { HR_BOT } from "../hr";
 import type { Turn } from "../store";
 import { PlusIcon, TeamIcon } from "./Icons";

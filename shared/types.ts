@@ -1,6 +1,6 @@
 // Types and constants shared by the server (worker/) and the web client (src/).
 
-/** The pixel game characters a teammate can be. The drawings are in shared/heroes.ts. */
+/** The characters a teammate can be. The drawings are in shared/faces.ts. */
 export const CHARACTERS = [
   "mustache",
   "lumberjack",
@@ -29,7 +29,7 @@ export const CHARACTERS = [
 ] as const;
 export type Character = (typeof CHARACTERS)[number];
 
-/** How a teammate looks: a pixel game character in their signature color ("#rrggbb"). */
+/** How a teammate looks: a character in their signature color ("#rrggbb"). */
 export interface AvatarConfig {
   character: Character;
   /** The teammate's signature color, worn on their clothes and used in chat. */

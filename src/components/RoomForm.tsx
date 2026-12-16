@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LIMITS, type Bot, type Room, type RoomInput } from "../../shared/types";
 import { ApiError } from "../api";
-import { Avatar } from "../pixel/character";
+import { Avatar } from "./Face";
 import { Modal } from "./Modal";
 
 const NAME_IDEAS = ["War Room", "Brainstorm", "Stand-up", "Think Tank", "Writers' Room", "Lab"];

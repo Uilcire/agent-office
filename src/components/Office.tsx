@@ -1,135 +1,57 @@
-import { useEffect, useState } from "react";
 import type { Bot, Room } from "../../shared/types";
-import { Hero, HeroSprite, type Mood } from "../pixel/character";
-import {
-  BookcaseArt,
-  CoffeeArt,
-  CoolerArt,
-  DeskItemArt,
-  LaptopArt,
-  PictureArt,
-  PlantArt,
-  ShelfArt,
-  TalkBubbleArt,
-  WindowArt,
-} from "../pixel/props";
-import { Box, INK, PixelCanvas, Px } from "../pixel/sprite";
+import { Avatar } from "./Face";
+import { PlusIcon } from "./Icons";
 import { HR_BOT } from "../hr";
 
-function hash(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
-  return h;
+/** What a teammate is up to, as a short status pill. */
+function statusOf(typing: boolean, unread: boolean): { label: string; tone: string } {
+  if (typing) return { label: "Typing…", tone: "is-busy" };
+  if (unread) return { label: "New reply", tone: "is-new" };
+  return { label: "Available", tone: "is-free" };
 }
 
-// ---------- desks ----------
-
-/** How a teammate at their desk looks right now. */
-export function moodFor(typing: boolean, hour: number): Mood {
-  if (typing) return "happy";
-  // After hours the office naps.
-  return hour >= 23 || hour < 6 ? "asleep" : "awake";
-}
-
-/**
- * A desk seen from the front, 40 x 40: the chair behind, the teammate, then the
- * desk with a laptop and one small thing on it. Their hands rest on the
- * desk edge. Also used for the desk strip at the top of a chat.
- */
-export function DeskArt({
-  bot,
-  busy,
-  mood = "awake",
-  className = "desk-art",
-}: {
-  bot: Pick<Bot, "id" | "avatar"> | null;
-  busy: boolean;
-  mood?: Mood;
-  className?: string;
-}) {
-  return (
-    <PixelCanvas width={40} height={40} className={className}>
-      {/* chair */}
-      <Box x={8} y={13} w={24} h={12} fill={bot ? "#7a6f8a" : "#b3abbf"} />
-      {bot ? (
-        <g className={busy ? "px-bob" : mood === "asleep" ? undefined : "px-breathe"}>
-          <Hero config={bot.avatar} mood={mood} crop="seated" x={6} y={0} idle />
-        </g>
-      ) : (
-        <>
-          <Box x={16} y={4} w={8} h={8} fill="#fffaf0" />
-          <Px x={19} y={6} w={2} h={4} fill={INK} />
-          <Px x={18} y={7} w={4} h={2} fill={INK} />
-        </>
-      )}
-      {/* desk */}
-      <Px x={3} y={39} w={34} h={1} fill={INK} opacity={0.16} />
-      <Box x={2} y={28} w={36} h={11} fill="#8f5a2c" />
-      <Box x={1} y={25} w={38} h={4} fill="#e9b97a" />
-      <Px x={2} y={26} w={36} h={1} fill="#f6d6a4" />
-      {bot && <LaptopArt x={2} y={18} busy={busy} />}
-      {bot && <DeskItemArt x={33} y={18} variant={hash(bot.id)} />}
-      {bot && busy && <TalkBubbleArt x={29} y={0} />}
-    </PixelCanvas>
-  );
-}
-
-function Desk({
+function TeamCard({
   bot,
   typing,
   unread,
   selected,
-  hour,
   onOpen,
 }: {
   bot: Bot;
   typing: boolean;
   unread: boolean;
   selected: boolean;
-  hour: number;
   onOpen: () => void;
 }) {
-  const mood = moodFor(typing, hour);
-  const bubble = typing ? null : unread && bot.lastMessage?.sender === "bot" ? bot.lastMessage.content : null;
+  const status = statusOf(typing, unread);
+  const isHr = bot === HR_BOT;
+  const last = bot.lastMessage
+    ? `${bot.lastMessage.sender === "user" ? "You: " : ""}${bot.lastMessage.content}`
+    : isHr
+      ? "Tell me about the teammate you need and I will screen a candidate."
+      : "No messages yet. Say hello!";
   return (
     <button
       type="button"
-      className={`desk${selected ? " is-selected" : ""}`}
+      className={`team-card${selected ? " is-selected" : ""}`}
       onClick={onOpen}
-      aria-label={`${bot === HR_BOT ? "Hire through" : "Chat with"} ${bot.name}, ${bot.role}${typing ? ", typing" : mood === "asleep" ? ", napping" : unread ? ", new reply" : ""}`}
+      aria-label={`${isHr ? "Hire through" : "Chat with"} ${bot.name}, ${bot.role}, ${status.label}`}
     >
-      <DeskArt bot={bot} busy={typing} mood={mood} />
-      {bubble && (
-        <span className="desk-bubble" aria-hidden="true">
-          {bubble}
+      <span className="team-card-top">
+        <span className="team-face">
+          <Avatar config={bot.avatar} size={52} />
+          <i className={`presence ${status.tone}`} aria-hidden="true" />
         </span>
-      )}
-      <span className="desk-plate">
-        <span className="desk-name">{bot.name}</span>
-        <span className="desk-role">{bot.role}</span>
+        <span className="team-who">
+          <strong>{bot.name}</strong>
+          <span>{bot.role}</span>
+        </span>
+        <span className={`pill ${status.tone}`}>{status.label}</span>
       </span>
+      <span className="team-last">{last}</span>
     </button>
   );
 }
-
-function EmptyDesk({ onHire, first }: { onHire: () => void; first: boolean }) {
-  return (
-    <button type="button" className="desk desk-empty" onClick={onHire}>
-      <DeskArt bot={null} busy={false} />
-      {first && (
-        <span className="desk-bubble desk-bubble-hint" aria-hidden="true">
-          This desk is free. Ask {HR_BOT.name} to hire someone for it!
-        </span>
-      )}
-      <span className="desk-plate">
-        <span className="desk-name">Hire</span>
-        <span className="desk-role">Ask HR to hire</span>
-      </span>
-    </button>
-  );
-}
-
-// ---------- the floor ----------
 
 export function OfficeView({
   officeName,
@@ -152,7 +74,7 @@ export function OfficeView({
   /** Per chat id: the bot that is talking there right now. */
   speaking: Record<string, string | null | undefined>;
   unread: Record<string, boolean | undefined>;
-  /** The chat that is open beside the floor, if any: a bot id or a room id. */
+  /** The chat that is open beside the office, if any: a bot id or a room id. */
   selectedId: string | null;
   /** True while HR is writing in the hiring chat. */
   hrBusy: boolean;
@@ -161,120 +83,102 @@ export function OfficeView({
   onHire: () => void;
   onNewRoom: () => void;
 }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  const hour = now.getHours();
-  const clock = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const working = bots.filter((bot) => typingBots.has(bot.id)).length;
+  const count = bots.length + 1;
 
   return (
-    <section className="office" aria-label={`${officeName} floor`}>
-      <div className="office-wall">
-        <PixelCanvas width={30} height={24} className="wall-item wall-window">
-          <WindowArt hour={hour} />
-        </PixelCanvas>
-        <PixelCanvas width={16} height={14} className="wall-item wall-picture">
-          <PictureArt />
-        </PixelCanvas>
-        <div className="wall-item wall-board">
-          <span className="wall-board-title">{officeName}</span>
-          <span className="wall-board-sub">
-            {bots.length === 0 ? "Now hiring" : `${bots.length} teammate${bots.length === 1 ? "" : "s"}`}
+    <section className="office" aria-label={officeName}>
+      <header className="office-head">
+        <div>
+          <h1>Office</h1>
+          <p>
+            {count} teammate{count === 1 ? "" : "s"}
+            {working > 0 ? ` · ${working} working right now` : ""}
+          </p>
+        </div>
+        <div className="office-actions">
+          {bots.length > 0 && (
+            <button type="button" className="btn" onClick={onNewRoom}>
+              New meeting room
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={onHire}>
+            <PlusIcon size={18} />
+            Hire a teammate
+          </button>
+        </div>
+      </header>
+
+      <div className="team-grid">
+        <TeamCard bot={HR_BOT} typing={hrBusy} unread={false} selected={selectedId === HR_BOT.id} onOpen={onHire} />
+        {bots.map((bot) => (
+          <TeamCard
+            key={bot.id}
+            bot={bot}
+            typing={typingBots.has(bot.id)}
+            unread={Boolean(unread[bot.id])}
+            selected={bot.id === selectedId}
+            onOpen={() => onOpenChat(bot.id)}
+          />
+        ))}
+        <button type="button" className="team-card team-empty" onClick={onHire}>
+          <span className="team-empty-plus" aria-hidden="true">
+            <PlusIcon size={22} />
           </span>
-        </div>
-        <div className="wall-item wall-clock" aria-hidden="true">
-          {clock}
-        </div>
-        <PixelCanvas width={30} height={24} className="wall-item wall-window">
-          <WindowArt hour={hour} flip />
-        </PixelCanvas>
-        <PixelCanvas width={28} height={16} className="wall-item wall-shelf">
-          <ShelfArt />
-        </PixelCanvas>
+          <strong>Empty desk</strong>
+          <span>Ask {HR_BOT.name} to hire someone</span>
+        </button>
       </div>
-      <div className="office-baseboard" />
-      <div className="office-floor">
-        <div className="office-furniture" aria-hidden="true">
-          <PixelCanvas width={16} height={26} className="furniture furniture-plant">
-            <PlantArt />
-          </PixelCanvas>
-          <PixelCanvas width={22} height={28} className="furniture furniture-bookcase">
-            <BookcaseArt />
-          </PixelCanvas>
-          <PixelCanvas width={26} height={24} className="furniture furniture-coffee">
-            <CoffeeArt />
-          </PixelCanvas>
-          <PixelCanvas width={14} height={28} className="furniture furniture-cooler">
-            <CoolerArt />
-          </PixelCanvas>
-        </div>
 
-        <div className="desk-grid">
-          <Desk bot={HR_BOT} typing={hrBusy} unread={false} selected={selectedId === HR_BOT.id} hour={hour} onOpen={onHire} />
-          {bots.map((bot) => (
-            <Desk
-              key={bot.id}
-              bot={bot}
-              typing={typingBots.has(bot.id)}
-              unread={Boolean(unread[bot.id])}
-              selected={bot.id === selectedId}
-              hour={hour}
-              onOpen={() => onOpenChat(bot.id)}
-            />
-          ))}
-          <EmptyDesk onHire={onHire} first={bots.length === 0} />
-        </div>
-
-        {bots.length > 0 && (
-          <div className="rooms">
-            <h2 className="rooms-title">Meeting rooms</h2>
-            <div className="rooms-row">
-              {rooms.map((room) => {
-                const members = room.memberIds
-                  .map((id) => bots.find((bot) => bot.id === id))
-                  .filter((bot): bot is Bot => bot !== undefined);
-                const speaker = members.find((bot) => bot.id === speaking[room.id]);
-                const live = speaking[room.id] !== undefined;
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    className={`room-card px${room.id === selectedId ? " is-selected" : ""}`}
-                    onClick={() => onOpenChat(room.id)}
-                    aria-label={`Open the room ${room.name}${live ? ", in a meeting" : unread[room.id] ? ", new messages" : ""}`}
-                  >
-                    <span className="room-card-wall">
-                      {members.slice(0, 4).map((bot) => (
-                        <HeroSprite key={bot.id} config={bot.avatar} crop="face" px={3} mood={bot === speaker ? "happy" : "awake"} />
-                      ))}
-                    </span>
-                    <span className="room-card-ledge" />
-                    <span className="room-card-plate">
-                      <span className="room-card-name">{room.name}</span>
-                      <span className={`room-card-sub${live ? " is-live" : ""}`}>
-                        {speaker
-                          ? `${speaker.name} is talking`
-                          : live
-                            ? "In a meeting…"
+      {bots.length > 0 && (
+        <section className="rooms" aria-labelledby="rooms-title">
+          <h2 id="rooms-title" className="rooms-title">
+            Meeting rooms
+          </h2>
+          <div className="rooms-row">
+            {rooms.map((room) => {
+              const members = room.memberIds
+                .map((id) => bots.find((bot) => bot.id === id))
+                .filter((bot): bot is Bot => bot !== undefined);
+              const speaker = members.find((bot) => bot.id === speaking[room.id]);
+              const live = speaking[room.id] !== undefined;
+              const last = room.lastMessage;
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  className={`room-card${room.id === selectedId ? " is-selected" : ""}`}
+                  onClick={() => onOpenChat(room.id)}
+                  aria-label={`Open the room ${room.name}${live ? ", in a meeting" : unread[room.id] ? ", new messages" : ""}`}
+                >
+                  <span className="face-row" aria-hidden="true">
+                    {members.slice(0, 4).map((bot) => (
+                      <Avatar key={bot.id} config={bot.avatar} size={34} className={`avatar${bot === speaker ? " is-speaking" : ""}`} />
+                    ))}
+                  </span>
+                  <span className="room-card-text">
+                    <strong>{room.name}</strong>
+                    <span className={live ? "is-live" : undefined}>
+                      {speaker
+                        ? `${speaker.name} is talking`
+                        : live
+                          ? "In a meeting…"
+                          : last
+                            ? last.content
                             : `${members.length} teammate${members.length === 1 ? "" : "s"}`}
-                      </span>
                     </span>
-                    {unread[room.id] && <span className="unread-dot" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-              <button type="button" className="room-card-new pxb" onClick={onNewRoom}>
-                <span className="room-card-plus" aria-hidden="true">
-                  +
-                </span>
-                New room
-              </button>
-            </div>
+                  </span>
+                  {unread[room.id] && <span className="unread-dot" aria-hidden="true" />}
+                </button>
+              );
+            })}
+            <button type="button" className="room-card room-card-new" onClick={onNewRoom}>
+              <PlusIcon size={18} />
+              New room
+            </button>
           </div>
-        )}
-      </div>
+        </section>
+      )}
     </section>
   );
 }

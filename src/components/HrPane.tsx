@@ -15,7 +15,7 @@ import {
 } from "../../shared/types";
 import { ApiError, api } from "../api";
 import { HR_AVATAR, type Hr, type HrBrain, type HrMessage } from "../hr";
-import { Avatar, characterName } from "../pixel/character";
+import { Avatar, characterName } from "./Face";
 import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { ChatComposer } from "./ChatComposer";
 import { Modal } from "./Modal";
@@ -50,7 +50,7 @@ function HrRow({ text, children }: { text: string | null; children?: React.React
   }
   return (
     <div className="msg msg-bot">
-      <Avatar config={HR_AVATAR} size={44} />
+      <Avatar config={HR_AVATAR} size={34} />
       <div className="msg-body">
         {text && (
           <div className="msg-bubble">
@@ -407,7 +407,7 @@ export function HrPane({
         <button type="button" className="icon-btn chat-back" onClick={onClose} aria-label="Back">
           <BackIcon />
         </button>
-        <Avatar config={HR_AVATAR} size={44} />
+        <Avatar config={HR_AVATAR} size={40} />
         <div className="chat-title">
           <strong>{HR_NAME}</strong>
           <span>HR · Hiring</span>
