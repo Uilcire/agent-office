@@ -172,8 +172,8 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   root: { gap: 7 },
-  text: { fontFamily: fonts.body, fontSize: 20, lineHeight: 23, color: colors.ink },
-  h2: { fontFamily: fonts.label, fontSize: 13, lineHeight: 17 },
+  text: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.ink },
+  h2: { fontFamily: fonts.label, fontSize: 13, lineHeight: 22 },
   h3: { fontFamily: fonts.label, fontSize: 12, },
   bold: { fontWeight: '800' },
   italic: { fontStyle: 'italic' },
