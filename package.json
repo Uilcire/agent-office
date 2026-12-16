@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@fontsource-variable/nunito": "^5.3.1",
     "@fontsource/silkscreen": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
     "hono": "^5.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,6 +1,6 @@
 # Agent Office
 
-A little pixel-art office where each desk is an AI teammate with its own name, job, personality and pixel portrait. Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and talk it through.
+A little pixel-art office: each desk is an AI teammate with its own name, job, personality and look (one of 24 pixel game characters, from a mustached analyst to a wizard, a robot or an alligator, worn in their signature color). Click a desk (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates sit around a conference table and answer in turn.
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
@@ -17,6 +17,12 @@ npm run dev
 Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open the `Network` address that the dev command prints (for example `http://192.168.x.x:5180`).
 
 A teammate with no provider answers with a canned demo line, so the office and the meeting rooms can be tried before adding a key.
+
+## How hiring works
+
+New teammates join by hiring. You hire by talking to Harper from HR, who has the first desk. Describe the role, what they should be able to do, what they may and may not have access to, and the expertise it needs. Harper asks a few questions, screens the candidate like HR would, and writes up a candidate file: a name, a job title, a resume (what they can do, their skills, their qualities, their access, and HR's screening note) and the brief they will work from. Ask for changes until it fits, shuffle or pick their character if you like, then press Hire on the card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
+
+The hiring chat is kept in the browser, not on the server, and is cleared once you hire.
 
 ## How a meeting room works
 
@@ -36,8 +42,8 @@ The microphone next to the chat input turns speech into text. Tap it, talk, tap 
 | Path | What it is |
 | --- | --- |
 | `src/` | The web app (React): the office floor, chat, forms, settings |
-| `src/pixel/` | The pixel art: characters, furniture, and the helpers that draw them |
-| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`) |
+| `src/pixel/` | The pixel art: the character sprite (`character.tsx`, drawn from `shared/heroes.ts`), furniture, and the helpers that draw them |
+| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), the HR interviewer (`hr.ts`) |
 | `shared/types.ts` | Types and constants used by both sides, and by the phone app |
 | `shared/speech.ts` | Dictation: which speech-to-text APIs exist and which saved provider each one uses |
 | `mobile/` | The iPhone app for Expo Go: the same office, with the server's job done on the phone |

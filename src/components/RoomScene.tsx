@@ -1,20 +1,22 @@
 import type { Bot } from "../../shared/types";
-import { Character } from "../pixel/character";
+import { Hero } from "../pixel/character";
 import { ClockArt, PictureArt, TalkBubbleArt } from "../pixel/props";
 import { Box, INK, PixelCanvas, Px } from "../pixel/sprite";
 
-const WIDTH = 96;
-/** Horizontal space each seat takes, in pixel units. */
-const PITCH = 20;
-const PER_ROW = 4;
+/** Horizontal space each seat takes, in pixel units: one seat box (28) plus a gap. */
+const PITCH = 30;
+const HEIGHT = 56;
+/** Where the seats' tops start, and where the table top is. */
+const CAT_Y = 11;
+const TABLE_Y = 36;
 
 function shortName(name: string): string {
-  return name.length > 7 ? `${name.slice(0, 6)}.` : name;
+  return name.length > 9 ? `${name.slice(0, 8)}.` : name;
 }
 
 /**
- * The conference room: a table with every member of a room seated around it.
- * Up to four sit behind the table; any more sit on the near side.
+ * The conference room: a table with every member of a room seated behind it,
+ * hands on the table. The room grows wider with more members.
  */
 export function RoomScene({
   name,
@@ -32,109 +34,85 @@ export function RoomScene({
   /** A small preview: no name labels. */
   thumb?: boolean;
 }) {
-  const backCount = members.length > PER_ROW ? Math.ceil(members.length / 2) : members.length;
-  const back = members.slice(0, backCount);
-  const front = members.slice(backCount);
-  const height = front.length > 0 ? 74 : 53;
-
-  const seatX = (count: number, index: number) => (WIDTH - count * PITCH) / 2 + 2 + index * PITCH;
-  const tableWidth = Math.max(back.length, front.length, 2) * PITCH + 8;
+  const WIDTH = Math.max(4, members.length) * PITCH + 12;
+  const seatX = (index: number) => (WIDTH - members.length * PITCH) / 2 + 1 + index * PITCH;
+  const tableWidth = Math.max(members.length, 2) * PITCH + 6;
   const tableX = (WIDTH - tableWidth) / 2;
 
-  const seat = (bot: Bot, x: number, y: number, row: "back" | "front") => {
+  const seat = (bot: Bot, x: number) => {
     const speaking = bot.id === speakingId;
     return (
-      <g
-        key={bot.id}
-        className={onPick ? "seat is-clickable" : "seat"}
-        onClick={onPick ? () => onPick(bot) : undefined}
-      >
+      <g key={bot.id} className={onPick ? "seat is-clickable" : "seat"} onClick={onPick ? () => onPick(bot) : undefined}>
         {onPick && <title>{`Mention ${bot.name}`}</title>}
-        <Box x={x - 1} y={y + 12} w={18} h={row === "back" ? 7 : 9} fill="#7a6f8a" />
+        <Box x={x + 2} y={CAT_Y + 13} w={24} h={12} fill="#7a6f8a" />
         <g className={speaking ? "px-bob" : undefined}>
-          <Character config={bot.avatar} x={x} y={y} seated={row === "back"} />
+          <Hero config={bot.avatar} crop="seated" mood={speaking ? "happy" : "awake"} x={x} y={CAT_Y} idle />
         </g>
-        {speaking && <TalkBubbleArt x={x + 10} y={y - 4} />}
+        {speaking && <TalkBubbleArt x={x + 18} y={CAT_Y - 9} />}
         {/* A clear area so the whole seat can be clicked. */}
-        <rect x={x - 1} y={y + 2} width={18} height={20} fill="transparent" />
+        <rect x={x} y={CAT_Y} width={28} height={TABLE_Y - CAT_Y} fill="transparent" />
       </g>
     );
   };
 
   return (
-    <PixelCanvas width={WIDTH} height={height} className="room-scene">
+    <PixelCanvas width={WIDTH} height={HEIGHT} className="room-scene">
       {/* wall */}
       <Px x={0} y={0} w={WIDTH} h={26} fill="#efe2c6" />
-      {Array.from({ length: WIDTH / 12 }, (_, i) => (
+      {Array.from({ length: Math.ceil(WIDTH / 12) }, (_, i) => (
         <Px key={i} x={i * 12} y={0} w={6} h={26} fill="#f4e9d1" />
       ))}
       <Px x={0} y={26} w={WIDTH} h={1} fill={INK} />
       <Px x={0} y={27} w={WIDTH} h={2} fill="#b8733e" />
       <Px x={0} y={29} w={WIDTH} h={1} fill={INK} />
       {/* carpet */}
-      <Px x={0} y={30} w={WIDTH} h={height - 30} fill="#a9bfd6" />
-      {Array.from({ length: Math.ceil((height - 30) / 6) * (WIDTH / 12) }, (_, i) => {
-        const row = Math.floor(i / (WIDTH / 12));
-        return <Px key={i} x={(i % (WIDTH / 12)) * 12 + (row % 2 ? 7 : 1)} y={33 + row * 6} w={2} h={1} fill="#98b0ca" />;
+      <Px x={0} y={30} w={WIDTH} h={HEIGHT - 30} fill="#a9bfd6" />
+      {Array.from({ length: Math.ceil((HEIGHT - 30) / 6) * Math.ceil(WIDTH / 12) }, (_, i) => {
+        const perRow = Math.ceil(WIDTH / 12);
+        const row = Math.floor(i / perRow);
+        return <Px key={i} x={(i % perRow) * 12 + (row % 2 ? 7 : 1)} y={33 + row * 6} w={2} h={1} fill="#98b0ca" />;
       })}
 
       {/* wall: picture, screen with the room's name, clock */}
       <PictureArt x={5} y={5} />
       <ClockArt x={WIDTH - 17} y={7} />
-      <Box x={24} y={2} w={48} h={13} fill="#fffdf8" />
-      <Px x={26} y={4} w={2} h={2} fill="#ff7a59" />
-      <Px x={68} y={4} w={2} h={2} fill="#3ba99c" />
-      <Px x={29} y={15} w={38} h={1} fill="#9d94a8" />
+      <Box x={WIDTH / 2 - 24} y={1} w={48} h={9} fill="#fffdf8" />
+      <Px x={WIDTH / 2 - 22} y={3} w={2} h={2} fill="#ff7a59" />
+      <Px x={WIDTH / 2 + 20} y={3} w={2} h={2} fill="#3ba99c" />
+      <Px x={WIDTH / 2 - 19} y={10} w={38} h={1} fill="#9d94a8" />
       {!thumb && (
-        <text className="room-scene-title" x={WIDTH / 2} y={10.2} textAnchor="middle">
+        <text className="room-scene-title" x={WIDTH / 2} y={7.4} textAnchor="middle">
           {name.length > 13 ? `${name.slice(0, 12)}…` : name}
         </text>
       )}
       {thumb && (
         <>
-          <Px x={32} y={6} w={32} h={2} fill="#c9c4d1" />
-          <Px x={38} y={10} w={20} h={2} fill="#dedae4" />
+          <Px x={WIDTH / 2 - 16} y={3} w={32} h={2} fill="#c9c4d1" />
+          <Px x={WIDTH / 2 - 10} y={6} w={20} h={2} fill="#dedae4" />
         </>
       )}
 
-      {back.map((bot, index) => seat(bot, seatX(back.length, index), 17, "back"))}
+      {members.map((bot, index) => seat(bot, seatX(index)))}
 
       {/* table */}
-      <Px x={tableX + 2} y={47} w={tableWidth - 4} h={2} fill={INK} opacity={0.18} />
-      <Box x={tableX + 1} y={40} w={tableWidth - 2} h={8} fill="#9c6534" />
-      <Box x={tableX} y={35} w={tableWidth} h={7} fill="#e9b97a" />
-      <Px x={tableX + 1} y={36} w={tableWidth - 2} h={1} fill="#f6d6a4" />
+      <Px x={tableX + 2} y={HEIGHT - 2} w={tableWidth - 4} h={2} fill={INK} opacity={0.18} />
+      <Box x={tableX + 1} y={TABLE_Y + 3} w={tableWidth - 2} h={HEIGHT - TABLE_Y - 5} fill="#8f5a2c" />
+      <Box x={tableX} y={TABLE_Y} w={tableWidth} h={4} fill="#e9b97a" />
+      <Px x={tableX + 1} y={TABLE_Y + 1} w={tableWidth - 2} h={1} fill="#f6d6a4" />
       {!thumb &&
-        back.map((bot, index) => {
-          const x = seatX(back.length, index);
-          return (
-            <g key={bot.id}>
-              <Box x={x - 1} y={41} w={18} h={6} fill="#fffdf8" />
-              <text className="room-scene-name" x={x + 8} y={45.1} textAnchor="middle">
-                {shortName(bot.name)}
-              </text>
-            </g>
-          );
-        })}
+        members.map((bot, index) => (
+          <g key={bot.id}>
+            <Box x={seatX(index) + 2} y={TABLE_Y + 6} w={24} h={8} fill="#fffdf8" />
+            <text className="room-scene-name" x={seatX(index) + 14} y={TABLE_Y + 11.4} textAnchor="middle">
+              {shortName(bot.name)}
+            </text>
+          </g>
+        ))}
       {members.length === 0 && !thumb && (
-        <text className="room-scene-name" x={WIDTH / 2} y={45.1} textAnchor="middle" fill="#fffaf0">
+        <text className="room-scene-name" x={WIDTH / 2} y={TABLE_Y + 11.4} textAnchor="middle" fill="#fffaf0">
           Empty room
         </text>
       )}
-
-      {front.map((bot, index) => seat(bot, seatX(front.length, index), 45, "front"))}
-      {!thumb &&
-        front.map((bot, index) => (
-          <text
-            key={bot.id}
-            className="room-scene-name"
-            x={seatX(front.length, index) + 8}
-            y={71.6}
-            textAnchor="middle"
-          >
-            {shortName(bot.name)}
-          </text>
-        ))}
     </PixelCanvas>
   );
 }

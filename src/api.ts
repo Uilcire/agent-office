@@ -2,6 +2,8 @@ import type {
   AppState,
   Bot,
   BotInput,
+  HrRequest,
+  HrStreamEvent,
   Message,
   Provider,
   ProviderInput,
@@ -74,23 +76,18 @@ export const api = {
 };
 
 /**
- * Send a message to a chat (or, with `content` null, ask a room to keep
- * talking) and read the replies as they stream in. Calls `onEvent` for each
- * event. Rejects with an ApiError if the request fails before streaming
- * starts, and with an AbortError if `signal` cancels it.
+ * POST `body` to `path` and read the newline-delimited JSON events that
+ * stream back, calling `onEvent` for each. Rejects with an ApiError if the
+ * request fails before streaming starts, and with an AbortError if `signal`
+ * cancels it.
  */
-export async function sendMessage(
-  chatId: string,
-  content: string | null,
-  signal: AbortSignal,
-  onEvent: (event: StreamEvent) => void,
-): Promise<void> {
+async function streamPost<E>(path: string, body: unknown, signal: AbortSignal, onEvent: (event: E) => void): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`/api/chats/${chatId}/messages`, {
+    response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(content === null ? { continue: true } : { content }),
+      body: JSON.stringify(body),
       signal,
     });
   } catch (err) {
@@ -118,7 +115,25 @@ export async function sendMessage(
     while ((newline = buffered.indexOf("\n")) !== -1) {
       const line = buffered.slice(0, newline).trim();
       buffered = buffered.slice(newline + 1);
-      if (line) onEvent(JSON.parse(line) as StreamEvent);
+      if (line) onEvent(JSON.parse(line) as E);
     }
   }
+}
+
+/**
+ * Send a message to a chat (or, with `content` null, ask a room to keep
+ * talking) and read the replies as they stream in.
+ */
+export function sendMessage(
+  chatId: string,
+  content: string | null,
+  signal: AbortSignal,
+  onEvent: (event: StreamEvent) => void,
+): Promise<void> {
+  return streamPost(`/api/chats/${chatId}/messages`, content === null ? { continue: true } : { content }, signal, onEvent);
+}
+
+/** Send the hiring chat to HR and read its next message as it streams in. */
+export function sendToHr(request: HrRequest, signal: AbortSignal, onEvent: (event: HrStreamEvent) => void): Promise<void> {
+  return streamPost("/api/hr/messages", request, signal, onEvent);
 }

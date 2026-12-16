@@ -1,18 +1,33 @@
 // What each bot is told and shown: its standing instructions, and the
 // conversation so far from its own point of view.
 
-import type { Bot, Message, Room } from "../shared/types";
+import type { Bot, Message, Resume, Room } from "../shared/types";
 import type { ChatTurn } from "./llm";
 
 /** What a bot replies in a room when it has nothing to add. Never shown to the user. */
 export const PASS = "[pass]";
+
+function resumeText(resume: Resume): string {
+  const list = (title: string, items: string[]) => (items.length ? `${title}:\n${items.map((item) => `- ${item}`).join("\n")}` : "");
+  return [
+    resume.summary,
+    list("What you can do", resume.capabilities),
+    list("Skills", resume.skills),
+    list("Qualities", resume.qualities),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 function identity(bot: Bot, officeName: string): string {
   const personality = bot.personality.trim() || "No particular personality was given; be a friendly, capable colleague.";
   return [
     `You are ${bot.name}, the ${bot.role} at "${officeName}", a small virtual office where one person (the user) works alongside AI teammates. Each teammate has their own desk, job and personality.`,
     `Your personality and how you work, as the user described it when they hired you:\n${personality}`,
-  ].join("\n\n");
+    bot.resume ? `Your resume, which HR wrote from what the user asked for when hiring you:\n${resumeText(bot.resume)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** Standing instructions for a one-to-one chat. */
