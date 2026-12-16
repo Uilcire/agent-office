@@ -6,8 +6,8 @@ import { Avatar, characterName } from "../pixel/character";
 import { PlantArt, WindowArt } from "../pixel/props";
 import { PixelCanvas } from "../pixel/sprite";
 import { isNotice, type ChatEntry, type Turn } from "../store";
-import { DictationButton } from "./DictationButton";
-import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon, StopIcon } from "./Icons";
+import { ChatComposer } from "./ChatComposer";
+import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon } from "./Icons";
 import { DeskArt, moodFor } from "./Office";
 import { RoomScene } from "./RoomScene";
 
@@ -132,7 +132,6 @@ export function ChatPane({
   onOpenSettings: () => void;
 }) {
   const [draft, setDraft] = useState("");
-  const [dictationNote, setDictationNote] = useState<{ text: string; error: boolean } | null>(null);
   const hour = new Date().getHours();
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -161,7 +160,6 @@ export function ChatPane({
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
     setDraft("");
-    setDictationNote(null);
     stickToBottom.current = true;
   }, [chatId]);
 
@@ -171,15 +169,6 @@ export function ChatPane({
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [entries, turn, error, chatId]);
 
-  // Grow the input with its text, up to a limit.
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = "auto";
-    // scrollHeight leaves out the borders, which the box height includes.
-    const borders = el.offsetHeight - el.clientHeight;
-    el.style.height = `${Math.min(el.scrollHeight + borders, 168)}px`;
-  }, [draft]);
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
@@ -201,20 +190,7 @@ export function ChatPane({
     input.current?.focus();
   };
 
-  const addDictation = (text: string) => {
-    setDraft((current) => (current.trim() === "" ? text : `${current.replace(/\s+$/, "")} ${text}`));
-    input.current?.focus();
-  };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter sends with a physical keyboard. On touch screens Enter adds a new
-    // line, because the on-screen keyboard has no Shift+Enter.
-    const touch = window.matchMedia("(pointer: coarse)").matches;
-    if (event.key === "Enter" && !event.shiftKey && !touch && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void submit(draft);
-    }
-  };
 
   const hasMessages = entries?.some((entry) => !isNotice(entry)) ?? false;
   const empty = entries !== undefined && entries.length === 0 && !busy;
@@ -354,41 +330,17 @@ export function ChatPane({
         </div>
       )}
 
-      {dictationNote && (
-        <p className={`composer-note${dictationNote.error ? " is-error" : ""}`} role={dictationNote.error ? "alert" : "status"}>
-          {dictationNote.text}
-        </p>
-      )}
-
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit(draft);
-        }}
-      >
-        <textarea
-          className="px"
-          ref={input}
-          rows={1}
-          value={draft}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <DictationButton key={chatId} providers={providers} onText={addDictation} onNote={setDictationNote} />
-        {busy ? (
-          <button type="button" className="send-btn pxb is-stop" onClick={onStop} aria-label="Stop the replies">
-            <StopIcon size={16} />
-            <span>Stop</span>
-          </button>
-        ) : (
-          <button type="submit" className="send-btn pxb" disabled={draft.trim() === ""}>
-            Send
-          </button>
-        )}
-      </form>
+      <ChatComposer
+        key={chatId}
+        draft={draft}
+        onChangeDraft={setDraft}
+        onSubmit={(text) => void submit(text)}
+        busy={busy}
+        onStop={onStop}
+        placeholder={placeholder}
+        providers={providers}
+        inputRef={input}
+      />
     </section>
   );
 }

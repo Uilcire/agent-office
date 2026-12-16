@@ -17,8 +17,9 @@ import { ApiError, api } from "../api";
 import { HR_AVATAR, type Hr, type HrBrain, type HrMessage } from "../hr";
 import { Avatar, characterName } from "../pixel/character";
 import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
+import { ChatComposer } from "./ChatComposer";
 import { Modal } from "./Modal";
-import { BackIcon, BroomIcon, CloseIcon, DiceIcon, StopIcon } from "./Icons";
+import { BackIcon, BroomIcon, CloseIcon, DiceIcon } from "./Icons";
 
 const STARTERS = [
   "A blunt editor for my essays",
@@ -351,14 +352,6 @@ export function HrPane({
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, reply, error]);
 
-  // Grow the input with its text, up to a limit.
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = "auto";
-    const borders = el.offsetHeight - el.clientHeight;
-    el.style.height = `${Math.min(el.scrollHeight + borders, 168)}px`;
-  }, [draft]);
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
@@ -369,14 +362,6 @@ export function HrPane({
     if (!reached) setDraft((current) => (current === "" ? trimmed : current));
   };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter sends with a physical keyboard; on touch screens it adds a new line.
-    const touch = window.matchMedia("(pointer: coarse)").matches;
-    if (event.key === "Enter" && !event.shiftKey && !touch && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void submit(draft);
-    }
-  };
 
   const renderMessage = (message: HrMessage) => {
     if (message.role === "user") {
@@ -492,35 +477,17 @@ export function HrPane({
         </div>
       )}
 
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit(draft);
-        }}
-      >
-        <textarea
-          className="px"
-          ref={input}
-          rows={1}
-          value={draft}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          disabled={!canChat}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        {busy ? (
-          <button type="button" className="send-btn pxb is-stop" onClick={hr.stop} aria-label="Stop the reply">
-            <StopIcon size={16} />
-            <span>Stop</span>
-          </button>
-        ) : (
-          <button type="submit" className="send-btn pxb" disabled={draft.trim() === "" || !canChat}>
-            Send
-          </button>
-        )}
-      </form>
+      <ChatComposer
+        draft={draft}
+        onChangeDraft={setDraft}
+        onSubmit={(text) => void submit(text)}
+        busy={busy}
+        onStop={hr.stop}
+        disabled={!canChat}
+        placeholder={placeholder}
+        providers={providers}
+        inputRef={input}
+      />
     </section>
   );
 }
