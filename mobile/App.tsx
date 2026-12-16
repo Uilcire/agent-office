@@ -2,8 +2,7 @@
 // them, and sheets for hiring teammates and setting up rooms. It mirrors the
 // web app's src/App.tsx.
 
-import { Silkscreen_400Regular, Silkscreen_700Bold } from '@expo-google-fonts/silkscreen';
-import { VT323_400Regular } from '@expo-google-fonts/vt323';
+import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -304,7 +303,7 @@ function Main() {
 
 export default function App() {
   // The pixel fonts. Wait for them so the first screen doesn't flash in the system font.
-  const [fontsLoaded, fontError] = useFonts({ VT323_400Regular, Silkscreen_400Regular, Silkscreen_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_700Bold });
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <SafeAreaProvider>
@@ -327,7 +326,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', gap: 2 },
   tabIcon: { paddingHorizontal: 16, paddingVertical: 4 },
   tabIconOn: { backgroundColor: colors.yellow },
-  tabLabel: { fontFamily: fonts.label, fontSize: 10, color: colors.muted, textTransform: 'uppercase' },
+  tabLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.muted, textTransform: 'uppercase' },
   tabLabelOn: { color: colors.ink },
   tabDot: {
     position: 'absolute',
