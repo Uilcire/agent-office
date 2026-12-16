@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   name: { fontFamily: fonts.label, fontSize: 12, color: colors.ink, flexShrink: 1 },
   tag: {
-    fontFamily: fonts.label, fontSize: 8,
+    fontFamily: fonts.label, fontSize: 11,
     color: colors.ink,
     backgroundColor: colors.yellow,
     borderWidth: 3,
@@ -199,8 +199,8 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     overflow: 'hidden',
   },
-  time: { fontFamily: fonts.body, fontSize: 16, color: colors.muted },
-  preview: { fontFamily: fonts.body, fontSize: 18, color: colors.muted },
+  time: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  preview: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   typing: { fontStyle: 'italic', color: colors.teal },
   unreadDot: {
     width: 14,

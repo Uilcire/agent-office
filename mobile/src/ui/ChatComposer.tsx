@@ -201,7 +201,7 @@ export function ChatComposer({
 
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.card, borderTopWidth: LINE, borderTopColor: colors.ink },
-  note: { paddingHorizontal: 14, paddingTop: 6, color: colors.muted, fontFamily: fonts.body, fontSize: 17 },
+  note: { paddingHorizontal: 14, paddingTop: 6, color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10 },
   bar: {
     flex: 1,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   barRecording: { backgroundColor: colors.coral, shadowOpacity: 0, transform: [{ translateY: 2 }] },
   barCancel: { backgroundColor: colors.red },
   barBusy: { backgroundColor: colors.ink },
-  barText: { fontFamily: fonts.label, fontSize: 14, color: colors.ink },
+  barText: { fontFamily: fonts.label, fontSize: 16, color: colors.ink },
   bubble: {
     width: 44,
     height: 44,
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
     fontFamily: fonts.body,
-    fontSize: 21,
+    fontSize: 17,
     color: colors.ink,
   },
   send: {
