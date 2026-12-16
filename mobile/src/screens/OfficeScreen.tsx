@@ -8,15 +8,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Bot, Room } from '../../../shared/types';
 import { useFeedbackScreen } from '../feedback';
 import { HR_BOT } from '../hr';
-import { Cat, CatSprite, type CatMood } from '../pixel/character';
+import { Hero, HeroSprite, type Mood } from '../pixel/character';
 import {
-  CatBedArt,
-  CatGrassArt,
-  CatTreeArt,
+  BookcaseArt,
+  CoffeeArt,
+  CoolerArt,
   DeskItemArt,
   LaptopArt,
-  FoodBowlsArt,
-  ScratchPostArt,
+  PlantArt,
   TalkBubbleArt,
   WindowArt,
 } from '../pixel/props';
@@ -33,13 +32,13 @@ const DESK_W = 40;
 const DESK_H = 40;
 
 /** Happy while typing, asleep late at night, awake otherwise. */
-export function moodFor(typing: boolean, hour: number): CatMood {
+export function moodFor(typing: boolean, hour: number): Mood {
   if (typing) return 'happy';
   if (hour >= 23 || hour < 6) return 'asleep';
   return 'awake';
 }
 
-/** One desk, 40x40 pixels: chair, a seated cat, desk, laptop. Exported for the chat strip and hire preview. */
+/** One desk, 40x40 pixels: chair, a seated teammate, desk, laptop. Exported for the chat strip and hire preview. */
 export function DeskArt({
   bot,
   busy,
@@ -49,14 +48,14 @@ export function DeskArt({
   bot: Pick<Bot, 'id' | 'avatar'> | null;
   busy: boolean;
   scale: number;
-  mood?: CatMood;
+  mood?: Mood;
 }) {
   return (
     <PixelCanvas width={DESK_W} height={DESK_H} scale={scale}>
       {/* chair */}
       <Box x={8} y={13} w={24} h={12} fill={bot ? '#7a6f8a' : '#b3abbf'} />
       {bot ? (
-        <Cat config={bot.avatar} crop="seated" mood={mood} x={6} y={0} idle />
+        <Hero config={bot.avatar} crop="seated" mood={mood} x={6} y={0} idle />
       ) : (
         <>
           <Box x={16} y={8} w={8} h={8} fill="#fffaf0" />
@@ -92,7 +91,7 @@ function Desk({
   bot: Bot | null;
   scale: number;
   busy?: boolean;
-  mood?: CatMood;
+  mood?: Mood;
   bubble?: string | null;
   name: string;
   role: string;
@@ -102,7 +101,7 @@ function Desk({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label ?? (bot ? `Chat with ${name}, ${role}` : 'Adopt a teammate')}
+      accessibilityLabel={label ?? (bot ? `Chat with ${name}, ${role}` : 'Hire a teammate')}
       style={({ pressed }) => [{ width: DESK_W * scale, height: DESK_H * scale }, pressed && { transform: [{ translateY: 2 }] }]}
     >
       <DeskArt bot={bot} busy={busy} scale={scale} mood={mood} />
@@ -138,7 +137,7 @@ export function OfficeScreen({
   onNewRoom,
   hrBusy,
 }: {
-  /** True while Harper, the HR cat, is writing in the adoption chat. */
+  /** True while Harper from HR is writing in the hiring chat. */
   hrBusy: boolean;
   officeName: string;
   bots: Bot[];
@@ -184,7 +183,7 @@ export function OfficeScreen({
               {officeName}
             </Text>
             <Text style={styles.boardSub}>
-              {bots.length === 0 ? 'Now adopting' : `${bots.length} teammate${bots.length === 1 ? '' : 's'}`} · {clock}
+              {bots.length === 0 ? 'Now hiring' : `${bots.length} teammate${bots.length === 1 ? '' : 's'}`} · {clock}
             </Text>
           </View>
           <PixelCanvas width={30} height={24} scale={wallScale}>
@@ -197,24 +196,21 @@ export function OfficeScreen({
       <View style={styles.floor}>
         <View style={styles.furniture} pointerEvents="none">
           <PixelCanvas width={16} height={26} scale={3}>
-            <CatGrassArt />
+            <PlantArt />
           </PixelCanvas>
           <PixelCanvas width={22} height={28} scale={3}>
-            <CatTreeArt />
-          </PixelCanvas>
-          <PixelCanvas width={24} height={12} scale={3}>
-            <CatBedArt />
+            <BookcaseArt />
           </PixelCanvas>
           <PixelCanvas width={26} height={24} scale={3}>
-            <FoodBowlsArt />
+            <CoffeeArt />
           </PixelCanvas>
           <PixelCanvas width={14} height={28} scale={3}>
-            <ScratchPostArt />
+            <CoolerArt />
           </PixelCanvas>
         </View>
 
         <View style={styles.rug}>
-          {/* Harper, the HR cat, has the first desk and runs adoptions. */}
+          {/* Harper from HR has the first desk and runs hiring. */}
           <Desk
             bot={HR_BOT}
             scale={deskScale}
@@ -222,7 +218,7 @@ export function OfficeScreen({
             mood={moodFor(hrBusy, hour)}
             name={HR_BOT.name}
             role={HR_BOT.role}
-            label={`Adopt through ${HR_BOT.name}, the HR cat`}
+            label={`Hire through ${HR_BOT.name} from HR`}
             onPress={onHire}
           />
           {bots.map((bot) => {
@@ -245,9 +241,9 @@ export function OfficeScreen({
           <Desk
             bot={null}
             scale={deskScale}
-            bubble={bots.length === 0 ? `This desk is free. Ask ${HR_BOT.name} to find a cat for it!` : null}
-            name="Adopt"
-            role="Ask HR for a cat"
+            bubble={bots.length === 0 ? `This desk is free. Ask ${HR_BOT.name} to hire someone for it!` : null}
+            name="Hire"
+            role="Ask HR to hire"
             onPress={onHire}
           />
         </View>
@@ -271,7 +267,7 @@ export function OfficeScreen({
                       {members.slice(0, 4).map((bot) => (
                         // In a View so the faces stack above the absolutely placed wall stripes.
                         <View key={bot.id}>
-                          <CatSprite config={bot.avatar} crop="face" px={2} mood={bot === speaker ? 'happy' : 'awake'} />
+                          <HeroSprite config={bot.avatar} crop="face" px={2} mood={bot === speaker ? 'happy' : 'awake'} />
                         </View>
                       ))}
                     </View>

@@ -1,6 +1,6 @@
-// The adoption chat with Harper, the HR cat. Ported from the web app's
-// src/components/HrPane.tsx: the user describes the cat they need, Harper
-// interviews and screens a candidate, and the user adopts them from the card.
+// The hiring chat with Harper from HR. Ported from the web app's
+// src/components/HrPane.tsx: the user describes the teammate they need, Harper
+// interviews and screens a candidate, and the user hires them from the card.
 
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -18,14 +18,14 @@ import {
 import { ApiError } from '../core/engine';
 import { useFeedbackScreen } from '../feedback';
 import { HR_AVATAR, type Hr, type HrMessage } from '../hr';
-import { Avatar, breedName } from '../pixel/character';
-import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/CatLook';
+import { Avatar, characterName } from '../pixel/character';
+import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
 import { Button, Chip, IconButton, Input, Sheet } from '../ui/controls';
 import { BackIcon, BroomIcon, DiceIcon, SendIcon, StopIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
-const STARTERS = ['A blunt editor cat for my essays', 'A cat who helps me debug Python', 'A patient Spanish tutor cat for a beginner'];
+const STARTERS = ['A blunt editor for my essays', 'Someone who helps me debug Python', 'A patient Spanish tutor for a beginner'];
 
 /** The sections of a resume. */
 export function ResumeSections({ resume }: { resume: Resume }) {
@@ -88,22 +88,22 @@ function LookSheet({
         </>
       }
     >
-      <LookPreview look={draft} name={name} role={role} sign="Up for adoption" />
+      <LookPreview look={draft} name={name} role={role} sign="Now hiring" />
       <SurpriseButton onShuffle={() => setDraft((current) => shuffled(current))} />
       <LookPickers look={draft} onChange={setDraft} />
     </Sheet>
   );
 }
 
-/** The candidate HR proposes, with the button that adopts them. */
-function AdoptionCard({
+/** The candidate HR proposes, with the button that hires them. */
+function CandidateCard({
   candidate,
   avatar,
   brainLabel,
   disabled,
   onShuffle,
   onLook,
-  onAdopt,
+  onHireCandidate,
 }: {
   candidate: Candidate;
   avatar: AvatarConfig;
@@ -111,22 +111,22 @@ function AdoptionCard({
   disabled: boolean;
   onShuffle: () => void;
   onLook: (look: AvatarConfig) => void;
-  onAdopt: () => Promise<void>;
+  onHireCandidate: () => Promise<void>;
 }) {
-  const [adopting, setAdopting] = useState(false);
+  const [hiring, setHiring] = useState(false);
   const [styling, setStyling] = useState(false);
   const [brief, setBrief] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const adopt = async () => {
-    if (adopting) return;
-    setAdopting(true);
+  const hireNow = async () => {
+    if (hiring) return;
+    setHiring(true);
     setError(null);
     try {
-      await onAdopt();
+      await onHireCandidate();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not adopt. Try again.');
-      setAdopting(false);
+      setError(err instanceof ApiError ? err.message : 'Could not hire. Try again.');
+      setHiring(false);
     }
   };
 
@@ -140,10 +140,10 @@ function AdoptionCard({
           </IconButton>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.tag}>Up for adoption</Text>
+          <Text style={styles.tag}>Candidate</Text>
           <Text style={styles.cardName}>{candidate.name}</Text>
           <Text style={styles.cardRole}>
-            {candidate.role} · {breedName(avatar.breed)}
+            {candidate.role} · {characterName(avatar)}
           </Text>
           <Text style={styles.link} onPress={() => setStyling(true)}>
             Customise their look
@@ -173,9 +173,9 @@ function AdoptionCard({
       <View style={styles.rule} />
       <Button
         kind="primary"
-        label={adopting ? 'Adopting…' : `Adopt ${candidate.name}`}
-        disabled={adopting || disabled}
-        onPress={() => void adopt()}
+        label={hiring ? 'Hiring…' : `Hire ${candidate.name}`}
+        disabled={hiring || disabled}
+        onPress={() => void hireNow()}
       />
       <Text style={styles.hint}>
         Thinks with {brainLabel}. Want changes? Tell {HR_NAME}.
@@ -247,21 +247,21 @@ function BrainPicker({ providers, hr }: { providers: Provider[]; hr: Hr }) {
 export function HrScreen({
   hr,
   providers,
-  onAdopt,
+  onHireCandidate,
   onUseForm,
   onClose,
   onOpenSettings,
 }: {
   hr: Hr;
   providers: Provider[];
-  /** Adopt the candidate HR proposed, with the look picked for them. */
-  onAdopt: (candidate: Candidate, avatar: AvatarConfig) => Promise<void>;
-  /** Open the adoption form for filling in by hand instead. */
+  /** Hire the candidate HR proposed, with the look picked for them. */
+  onHireCandidate: (candidate: Candidate, avatar: AvatarConfig) => Promise<void>;
+  /** Open the hiring form for filling in by hand instead. */
   onUseForm: () => void;
   onClose: () => void;
   onOpenSettings: () => void;
 }) {
-  useFeedbackScreen('Adoption chat');
+  useFeedbackScreen('Hiring chat');
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -285,7 +285,7 @@ export function HrScreen({
     if (!reached) setDraft((current) => current || trimmed);
   };
 
-  // Only the newest candidate can be adopted; earlier ones were revised.
+  // Only the newest candidate can be hired; earlier ones were revised.
   const lastCandidateId = [...hr.messages].reverse().find((m) => m.candidate)?.id;
 
   const renderMessage = (message: HrMessage) => {
@@ -304,14 +304,14 @@ export function HrScreen({
       <View key={message.id} style={{ gap: 10 }}>
         {message.content ? <HrRow text={message.content} /> : null}
         {message.candidate && message.avatar && message.id === lastCandidateId && (
-          <AdoptionCard
+          <CandidateCard
             candidate={message.candidate}
             avatar={message.avatar}
             brainLabel={brainLabel}
             disabled={busy}
             onShuffle={() => hr.shuffleLook(message.id)}
             onLook={(look) => hr.setLook(message.id, look)}
-            onAdopt={() => onAdopt(message.candidate!, message.avatar!)}
+            onHireCandidate={() => onHireCandidate(message.candidate!, message.avatar!)}
           />
         )}
         {message.note === 'truncated' && <Text style={styles.meta}>Cut off at the length limit</Text>}
@@ -329,10 +329,10 @@ export function HrScreen({
           <Avatar config={HR_AVATAR} size={44} />
           <View style={{ flex: 1, marginLeft: 4 }}>
             <Text style={styles.titleName}>{HR_NAME}</Text>
-            <Text style={styles.titleSub}>HR cat · Adoptions</Text>
+            <Text style={styles.titleSub}>HR · Hiring</Text>
           </View>
           {hr.messages.length > 0 && (
-            <IconButton onPress={hr.reset} label="Start the adoption chat over">
+            <IconButton onPress={hr.reset} label="Start the hiring chat over">
               <BroomIcon size={19} />
             </IconButton>
           )}
@@ -347,7 +347,7 @@ export function HrScreen({
               </Text>
               , or{' '}
               <Text style={styles.link} onPress={onUseForm}>
-                adopt with the form
+                hire with the form
               </Text>{' '}
               to try a demo teammate.
             </Text>
@@ -386,7 +386,7 @@ export function HrScreen({
         {providers.length > 0 && (
           <View style={styles.actions}>
             <Text style={styles.link} onPress={onUseForm}>
-              Or fill in the adoption form yourself
+              Or fill in the hiring form yourself
             </Text>
           </View>
         )}
@@ -396,7 +396,7 @@ export function HrScreen({
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
-            placeholder={canChat ? `Tell ${HR_NAME} about the cat you need` : `${HR_NAME} needs an AI provider first`}
+            placeholder={canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`}
             placeholderTextColor="#a39aad"
             editable={canChat}
             multiline

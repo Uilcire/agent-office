@@ -22,8 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Bot, type Message, type Provider, type Room } from '../../../shared/types';
 import { useFeedback, useFeedbackScreen } from '../feedback';
-import { Avatar, breedName } from '../pixel/character';
-import { CatTreeArt, WindowArt } from '../pixel/props';
+import { Avatar, characterName } from '../pixel/character';
+import { PlantArt, WindowArt } from '../pixel/props';
 import { PixelCanvas } from '../pixel/sprite';
 import { DeskArt, moodFor } from './OfficeScreen';
 import { isNotice, type ChatEntry, type Turn } from '../store';
@@ -256,7 +256,7 @@ export function ChatScreen({
     ? members.length === 0
       ? 'Nobody here yet'
       : members.map((bot) => bot.name).join(', ')
-    : `${chat.bot.role} · ${breedName(chat.bot.avatar.breed)}`;
+    : `${chat.bot.role} · ${characterName(chat.bot.avatar)}`;
 
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
@@ -336,8 +336,8 @@ export function ChatScreen({
             </PixelCanvas>
           </View>
           <View style={styles.stripPlant}>
-            <PixelCanvas width={22} height={28} scale={2}>
-              <CatTreeArt />
+            <PixelCanvas width={16} height={26} scale={2}>
+              <PlantArt />
             </PixelCanvas>
           </View>
           <View style={styles.stripDesk}>

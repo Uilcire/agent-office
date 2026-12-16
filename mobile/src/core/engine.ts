@@ -67,7 +67,7 @@ async function checkBotInput(b: BotInput): Promise<BotInput> {
     providerId = b.providerId;
   }
   const name = text(b.name, 'Name', LIMITS.name);
-  // An old-style look (a person) becomes a cat; the name picks its breed.
+  // An old-style look (a person or a cat) becomes a character; the name picks which.
   const avatar = normalizeAvatar(b.avatar, name);
   return {
     name,
@@ -364,16 +364,16 @@ async function floorAsker(
   };
 }
 
-// ---------- adoption through HR ----------
+// ---------- hiring through HR ----------
 
 function checkHrTurns(value: HrTurn[]): HrTurn[] {
-  if (!Array.isArray(value) || value.length === 0) throw new ApiError('Tell HR about the cat you need.');
+  if (!Array.isArray(value) || value.length === 0) throw new ApiError('Tell HR about the teammate you need.');
   if (value.length > LIMITS.hrTurns) {
-    throw new ApiError('This adoption chat has grown too long. Start over with HR and sum up what you need.');
+    throw new ApiError('This hiring chat has grown too long. Start over with HR and sum up what you need.');
   }
   const turns: HrTurn[] = [];
   for (const entry of value) {
-    if (entry.role !== 'user' && entry.role !== 'assistant') throw new ApiError('The adoption chat could not be read.');
+    if (entry.role !== 'user' && entry.role !== 'assistant') throw new ApiError('The hiring chat could not be read.');
     const content = text(entry.content, 'Message', LIMITS.message, false);
     if (content === '') continue;
     // Providers want the two sides to alternate, so join neighbours from the same side.
@@ -382,12 +382,12 @@ function checkHrTurns(value: HrTurn[]): HrTurn[] {
     else turns.push({ role: entry.role, content });
   }
   if (turns[0]?.role === 'assistant') turns.shift();
-  if (turns.length === 0 || turns[turns.length - 1].role !== 'user') throw new ApiError('Tell HR about the cat you need.');
+  if (turns.length === 0 || turns[turns.length - 1].role !== 'user') throw new ApiError('Tell HR about the teammate you need.');
   return turns;
 }
 
 /**
- * Ask HR for its next message in the adoption chat, the same way the web
+ * Ask HR for its next message in the hiring chat, the same way the web
  * server's POST /api/hr/messages does, and report it through `onEvent`.
  * Rejects with an ApiError if the request cannot be made at all.
  */

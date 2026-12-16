@@ -63,7 +63,7 @@ const MIGRATIONS: string[] = [
      seat INTEGER NOT NULL,
      PRIMARY KEY (room_id, bot_id)
    );`,
-  // 2: the resume HR writes when a cat is adopted (the web app's third migration).
+  // 2: the resume HR writes when a teammate is hired (the web app's third migration).
   `ALTER TABLE bots ADD COLUMN resume TEXT;`,
 ];
 
@@ -112,7 +112,7 @@ async function setSettingIn(db: SQLiteDatabase, key: string, value: string): Pro
 
 // ---------- settings ----------
 
-/** A small value kept between app launches, such as the adoption chat with HR. Null if never saved. */
+/** A small value kept between app launches, such as the hiring chat with HR. Null if never saved. */
 export async function getStored(key: string): Promise<string | null> {
   return getSettingIn(await database(), `store:${key}`);
 }

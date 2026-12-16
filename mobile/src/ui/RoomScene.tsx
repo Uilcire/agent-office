@@ -1,20 +1,20 @@
 // The conference room, ported from the web app's src/components/RoomScene.tsx:
-// a table with every member of a room seated behind it, paws up on the table.
+// a table with every member of a room seated behind it, hands on the table.
 // The room grows wider with more members.
 
 import { G, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { Bot } from '../../../shared/types';
-import { Cat } from '../pixel/character';
+import { Hero } from '../pixel/character';
 import { ClockArt, PictureArt, TalkBubbleArt } from '../pixel/props';
 import { Box, INK, PixelCanvas, Px } from '../pixel/sprite';
 import { fonts } from './theme';
 
-/** Horizontal space each seat takes, in pixel units: one cat (28) plus a gap. */
+/** Horizontal space each seat takes, in pixel units: one seat box (28) plus a gap. */
 const PITCH = 30;
 export const ROOM_SCENE_HEIGHT = 56;
 const HEIGHT = ROOM_SCENE_HEIGHT;
-/** Where the seated cats' heads start, and where the table top is. */
+/** Where the seats' tops start, and where the table top is. */
 const CAT_Y = 11;
 const TABLE_Y = 36;
 
@@ -65,7 +65,7 @@ export function RoomScene({
     return (
       <G key={bot.id} onPress={onPick ? () => onPick(bot) : undefined}>
         <Box x={x + 2} y={CAT_Y + 13} w={24} h={12} fill="#7a6f8a" />
-        <Cat config={bot.avatar} crop="seated" mood={speaking ? 'happy' : 'awake'} x={x} y={speaking ? CAT_Y - 1 : CAT_Y} idle />
+        <Hero config={bot.avatar} crop="seated" mood={speaking ? 'happy' : 'awake'} x={x} y={speaking ? CAT_Y - 1 : CAT_Y} idle />
         {speaking && <TalkBubbleArt x={x + 18} y={CAT_Y - 9} />}
         {/* A clear area so the whole seat can be tapped. */}
         <Rect x={x} y={CAT_Y} width={28} height={TABLE_Y - CAT_Y} fill="transparent" />
