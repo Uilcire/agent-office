@@ -29,7 +29,7 @@ interface Row {
   /** The faces on the row: one for a teammate, up to two for a room. */
   faces: Bot[];
   isRoom: boolean;
-  /** Harper, the HR cat, who opens the adoption chat. */
+  /** Harper from HR, who opens the hiring chat. */
   isHr?: boolean;
   lastMessage: MessagePreview | null;
   sortAt: number;
@@ -45,7 +45,7 @@ export function ChatListScreen({
   onNewRoom,
   hrBusy,
 }: {
-  /** True while HR is writing in the adoption chat. */
+  /** True while HR is writing in the hiring chat. */
   hrBusy: boolean;
   bots: Bot[];
   rooms: Room[];
@@ -82,8 +82,8 @@ export function ChatListScreen({
       sortAt: bot.lastMessage?.createdAt ?? bot.createdAt,
     })),
   ].sort((a, b) => b.sortAt - a.sortAt);
-  // Harper, the HR cat, is always at the top.
-  rows.unshift({ id: HR_BOT.id, name: HR_BOT.name, fallback: 'HR cat · Adopt a new teammate', faces: [HR_BOT], isRoom: false, isHr: true, lastMessage: null, sortAt: 0 });
+  // Harper from HR is always at the top.
+  rows.unshift({ id: HR_BOT.id, name: HR_BOT.name, fallback: 'HR · Hire a new teammate', faces: [HR_BOT], isRoom: false, isHr: true, lastMessage: null, sortAt: 0 });
 
   const previewText = (row: Row): string => {
     if (row.isHr) return hrBusy ? 'typing…' : row.fallback;
@@ -101,7 +101,7 @@ export function ChatListScreen({
       <View style={styles.header}>
         <Text style={[ui.h1, { flex: 1 }]}>Chats</Text>
         {bots.length > 0 && <Button small label="Room" icon={<TeamIcon size={16} />} onPress={onNewRoom} />}
-        <Button small label="Adopt" icon={<PlusIcon size={16} />} onPress={onHire} />
+        <Button small label="Hire" icon={<PlusIcon size={16} />} onPress={onHire} />
       </View>
 
       {(
@@ -113,7 +113,7 @@ export function ChatListScreen({
             bots.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={ui.text}>No teammates yet.</Text>
-                <Button kind="primary" label={`Ask ${HR_BOT.name} to adopt your first`} onPress={onHire} />
+                <Button kind="primary" label={`Ask ${HR_BOT.name} to hire your first`} onPress={onHire} />
               </View>
             ) : undefined
           }

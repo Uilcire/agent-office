@@ -1,27 +1,27 @@
-// Picking a teammate's look, ported from the web app's src/components/CatLook.tsx:
-// a live preview of the cat at its desk, a big "Surprise me" button, and the
-// breed, coat, eyes, collar and extra pickers.
+// Picking a teammate's look, ported from the web app's src/components/Look.tsx:
+// a live preview of them at their desk, a big "Surprise me" button, and the
+// character and signature color pickers.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { BREEDS, CAT_EXTRAS, type AvatarConfig } from '../../../shared/types';
-import { COAT_CHOICES, COLLAR_CHOICES, EXTRA_LABELS, EYE_CHOICES, randomAvatar } from '../core/avatar';
-import { CatSprite, breedName } from '../pixel/character';
+import { CHARACTERS, type AvatarConfig } from '../../../shared/types';
+import { heroName } from '../../../shared/heroes';
+import { COLOR_CHOICES, randomAvatar } from '../core/avatar';
+import { HeroSprite } from '../pixel/character';
 import { WindowArt } from '../pixel/props';
 import { PixelCanvas } from '../pixel/sprite';
 import { DeskArt } from '../screens/OfficeScreen';
-import { Chip } from './controls';
 import { colors, fonts, LINE } from './theme';
 
 const STAGE_SCALE = 5;
 
-/** The cat at a desk in a slice of the office, with its name on the desk. */
+/** The teammate at a desk in a slice of the office, with their name on the desk. */
 export function LookPreview({
   look,
   name,
   role,
-  sign = 'Up for adoption',
+  sign = 'Now hiring',
 }: {
   look: AvatarConfig;
   name: string;
@@ -75,7 +75,7 @@ export function SurpriseButton({ onShuffle, hint = true }: { onShuffle: () => vo
         </Svg>
         <Text style={styles.surpriseText}>Surprise me</Text>
       </Pressable>
-      {hint && <Text style={styles.hint}>Shuffles the breed, coat, collar and extra.</Text>}
+      {hint && <Text style={styles.hint}>Shuffles the character and color.</Text>}
     </View>
   );
 }
@@ -119,28 +119,27 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** Every control for a cat's look. */
+/** Every control for a teammate's look. */
 export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: (look: AvatarConfig) => void }) {
   const set = (part: Partial<AvatarConfig>) => onChange({ ...look, ...part });
   return (
     <View style={{ gap: 14 }}>
-      <Group label="Breed">
+      <Group label="Character">
         <View style={styles.tiles}>
-          {BREEDS.map((breed) => {
-            const on = look.breed === breed;
+          {CHARACTERS.map((character) => {
+            const on = look.character === character;
             return (
               <Pressable
-                key={breed}
+                key={character}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={breedName(breed)}
-                // A new breed starts in its own colors.
-                onPress={() => set({ breed, coat: '', eyes: '' })}
+                accessibilityLabel={heroName(character)}
+                onPress={() => set({ character })}
                 style={[styles.tile, on && styles.tileOn]}
               >
-                <CatSprite config={{ ...look, breed, coat: '', eyes: '', extra: 'none' }} crop="face" px={2} />
+                <HeroSprite config={{ ...look, character }} crop="face" px={3} />
                 <Text style={styles.tileText} numberOfLines={2}>
-                  {breedName(breed)}
+                  {heroName(character)}
                 </Text>
               </Pressable>
             );
@@ -148,28 +147,9 @@ export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: 
         </View>
       </Group>
 
-      <Group label="Coat">
-        <View style={styles.row}>
-          <Chip label="Breed colors" on={look.coat === ''} onPress={() => set({ coat: '', eyes: '' })} />
-        </View>
-        <Swatches what="coat" choices={COAT_CHOICES} value={look.coat} onPick={(coat) => set({ coat })} />
-      </Group>
-
-      <Group label="Eyes">
-        <Swatches what="eyes" choices={EYE_CHOICES} value={look.eyes} onPick={(eyes) => set({ eyes })} />
-      </Group>
-
-      <Group label="Collar">
-        <Swatches what="collar" choices={COLLAR_CHOICES} value={look.collar} onPick={(collar) => set({ collar })} />
-        <Text style={styles.hint}>Their signature color, in the office and in chat.</Text>
-      </Group>
-
-      <Group label="Extra">
-        <View style={styles.row}>
-          {CAT_EXTRAS.map((extra) => (
-            <Chip key={extra} label={EXTRA_LABELS[extra]} on={look.extra === extra} onPress={() => set({ extra })} />
-          ))}
-        </View>
+      <Group label="Signature color">
+        <Swatches what="color" choices={COLOR_CHOICES} value={look.color} onPick={(color) => set({ color })} />
+        <Text style={styles.hint}>Worn on their clothes, and used for them in chat.</Text>
       </Group>
     </View>
   );
@@ -179,7 +159,7 @@ export function LookPickers({ look, onChange }: { look: AvatarConfig; onChange: 
 export function shuffled(look: AvatarConfig): AvatarConfig {
   for (let i = 0; i < 5; i++) {
     const next = randomAvatar();
-    if (next.breed !== look.breed) return next;
+    if (next.character !== look.character) return next;
   }
   return randomAvatar();
 }
@@ -253,7 +233,6 @@ const styles = StyleSheet.create({
   },
   tileOn: { backgroundColor: colors.yellow, borderColor: colors.ink, transform: [{ translateY: -2 }] },
   tileText: { fontFamily: fonts.label, fontSize: 7, lineHeight: 9, color: colors.ink, textAlign: 'center', paddingHorizontal: 2 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatch: { width: 36, height: 36, padding: 3, borderWidth: LINE, borderColor: colors.ink, backgroundColor: colors.card },
   swatchOn: { backgroundColor: colors.ink },

@@ -1,4 +1,4 @@
-// The adoption chat with Harper, the HR cat. Ported from the web app's
+// The hiring chat with Harper from HR. Ported from the web app's
 // src/hr.ts; here the chat is kept in the phone's database instead of the
 // browser's storage.
 
@@ -23,13 +23,13 @@ import { ApiError, sendToHr } from './core/engine';
 import { uuid } from './core/id';
 
 /** How HR looks. HR is built in, so this is fixed rather than stored. */
-export const HR_AVATAR: AvatarConfig = { breed: 'calico', coat: '', eyes: '', collar: '#9b6fd6', extra: 'glasses' };
+export const HR_AVATAR: AvatarConfig = { character: 'scholar', color: '#9b6fd6' };
 
 /** HR in the shape of a teammate, for the places that draw one (the desk, the chat list). */
 export const HR_BOT: Bot = {
   id: HR_CHAT_ID,
   name: HR_NAME,
-  role: 'HR cat · Adoptions',
+  role: 'HR · Hiring',
   personality: '',
   avatar: HR_AVATAR,
   providerId: null,
@@ -40,20 +40,20 @@ export const HR_BOT: Bot = {
   lastMessage: null,
 };
 
-/** A message in the adoption chat. */
+/** A message in the hiring chat. */
 export interface HrMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  /** The cat HR proposed in this message, if it proposed one. */
+  /** The candidate HR proposed in this message, if it proposed one. */
   candidate: Candidate | null;
-  /** The look the candidate will have if adopted. */
+  /** The look the candidate will have if hired. */
   avatar: AvatarConfig | null;
   note: Message['note'];
   createdAt: number;
 }
 
-/** The provider and model HR thinks with. A new cat starts with the same ones. */
+/** The provider and model HR thinks with. A new teammate starts with the same ones. */
 export interface HrBrain {
   providerId: string | null;
   model: string;
@@ -69,7 +69,7 @@ export interface Hr {
   /** Resolves false if the message never got going. */
   send: (content: string) => Promise<boolean>;
   stop: () => void;
-  /** Forget the adoption chat and start a new one. */
+  /** Forget the hiring chat and start a new one. */
   reset: () => void;
   /** Give the candidate in a message a new random look. */
   shuffleLook: (messageId: string) => void;
@@ -104,7 +104,7 @@ function toTurns(messages: HrMessage[]): HrTurn[] {
   }));
 }
 
-/** The adoption chat with HR: its messages and the actions that change them. */
+/** The hiring chat with HR: its messages and the actions that change them. */
 export function useHr(providers: Provider[], bots: Bot[]): Hr {
   const [loaded, setLoaded] = useState(false);
   const [messages, setMessages] = useState<HrMessage[]>([]);

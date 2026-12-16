@@ -1,18 +1,19 @@
-// The small things a cat does now and then while it sits at its desk: a blink,
-// an ear twitch, a tail flick, a yawn or a stretch. Shared by the web app and
-// the phone app, which each draw the poses in their own character.tsx.
+// The small things a teammate does now and then while sitting at a desk: a
+// blink, a fidget, a yawn or a stretch. Shared by the web app and the phone
+// app; the poses are drawn by shared/heroes.ts and each app's character.tsx.
 
-export type CatPose = "none" | "blink" | "ear" | "tail" | "yawn" | "stretch";
+import type { HeroPose } from "./heroes";
 
 /** One idle action: how long to wait before it, then its frames (pose, milliseconds). */
 export interface IdleAction {
   wait: number;
-  frames: [CatPose, number][];
+  frames: [HeroPose, number][];
 }
 
 /**
- * The next idle action. A sleeping cat only twitches an ear or flicks its
- * tail; an awake one mostly blinks, and now and then yawns or stretches.
+ * The next idle action. "ear" and "tail" are small fidgets (a one-pixel
+ * shift). A sleeping teammate only fidgets; an awake one mostly blinks, and
+ * now and then yawns or stretches.
  */
 export function nextIdle(asleep: boolean, random: () => number = Math.random): IdleAction {
   const wait = 3000 + Math.floor(random() * 9000);

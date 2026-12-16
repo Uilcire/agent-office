@@ -127,10 +127,10 @@ function Main() {
   const speaking: Record<string, string | null | undefined> = {};
   for (const [id, turn] of Object.entries(office.streaming)) if (turn) speaking[id] = turn.authorId;
 
-  /** Adoption starts with a chat with Harper, the HR cat, who screens a candidate for the user to confirm. */
+  /** Hiring starts with a chat with Harper from HR, who screens a candidate for the user to confirm. */
   const hire = () => setHrOpen(true);
-  /** Adopt the candidate HR wrote up. They start with the same provider and model as HR. */
-  const adopt = async (candidate: Candidate, avatar: AvatarConfig) => {
+  /** Hire the candidate HR wrote up. They start with the same provider and model as HR. */
+  const hireCandidate = async (candidate: Candidate, avatar: AvatarConfig) => {
     const bot = await office.hire({
       name: candidate.name,
       role: candidate.role,
@@ -155,7 +155,7 @@ function Main() {
         <HrScreen
           hr={hr}
           providers={office.providers}
-          onAdopt={adopt}
+          onHireCandidate={hireCandidate}
           onUseForm={() => setDialog({ kind: 'hire' })}
           onClose={() => setHrOpen(false)}
           onOpenSettings={() => {
