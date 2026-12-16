@@ -169,8 +169,11 @@ export function App() {
   const nav = (className: string) => (
     <nav className={className} aria-label="Main">
       {className === "rail" && (
-        <span className="rail-logo" aria-hidden="true">
-          <OfficeIcon size={27} />
+        <span className="rail-brand">
+          <span className="rail-logo" aria-hidden="true">
+            <OfficeIcon size={20} />
+          </span>
+          <span className="rail-name">{office.settings.officeName}</span>
         </span>
       )}
       {NAV.map(({ view: target, label, icon: IconFor }) => {

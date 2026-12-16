@@ -2,13 +2,10 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
-import { Avatar, characterName } from "../pixel/character";
-import { PlantArt, WindowArt } from "../pixel/props";
-import { PixelCanvas } from "../pixel/sprite";
+import { Avatar, characterName } from "./Face";
 import { isNotice, type ChatEntry, type Turn } from "../store";
 import { ChatComposer } from "./ChatComposer";
 import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon } from "./Icons";
-import { DeskArt, moodFor } from "./Office";
 import { RoomScene } from "./RoomScene";
 
 const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
@@ -82,10 +79,10 @@ function BotRow({
   }
   return (
     <div className="msg msg-bot">
-      {author ? <Avatar config={author.avatar} size={44} /> : <span className="avatar avatar-gone" />}
+      {author ? <Avatar config={author.avatar} size={34} /> : <span className="avatar avatar-gone" />}
       <div className="msg-body">
         {showName && <div className="msg-author">{author?.name ?? "Former teammate"}</div>}
-        <div className="msg-bubble px">
+        <div className="msg-bubble">
           <BotText text={text} />
         </div>
         {message && (
@@ -132,7 +129,6 @@ export function ChatPane({
   onOpenSettings: () => void;
 }) {
   const [draft, setDraft] = useState("");
-  const hour = new Date().getHours();
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -202,6 +198,7 @@ export function ChatPane({
         <button type="button" className="icon-btn chat-back" onClick={onClose} aria-label="Back">
           <BackIcon />
         </button>
+        {!isRoom && <Avatar config={chat.bot.avatar} size={40} />}
         <div className="chat-title" title={brain}>
           <strong>{title}</strong>
           <span>{subtitle}</span>
@@ -223,20 +220,6 @@ export function ChatPane({
           <CloseIcon size={19} />
         </button>
       </header>
-
-      {!isRoom && (
-        <div className="chat-strip" aria-hidden="true">
-          <PixelCanvas width={30} height={24} className="chat-strip-window">
-            <WindowArt hour={hour} />
-          </PixelCanvas>
-          <PixelCanvas width={16} height={26} className="chat-strip-plant">
-            <PlantArt />
-          </PixelCanvas>
-          <div className="chat-strip-desk">
-            <DeskArt bot={chat.bot} busy={busy} mood={busy ? "happy" : moodFor(false, hour)} />
-          </div>
-        </div>
-      )}
 
       {isRoom && (
         <div className="chat-stage">
@@ -295,7 +278,7 @@ export function ChatPane({
             return (
               <div key={entry.id} className="msg msg-user">
                 <div className="msg-body">
-                  <div className="msg-bubble px">{entry.content}</div>
+                  <div className="msg-bubble">{entry.content}</div>
                   <div className="msg-meta">{timeLabel(entry.createdAt)}</div>
                 </div>
               </div>
