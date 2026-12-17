@@ -1,6 +1,7 @@
-// The bottom of every chat. Voice first on touch screens, WeChat style: a wide
-// "Hold to talk" bar sends what you say when you let go (slide up to cancel),
-// and a small keyboard bubble on the right switches to typing. With a mouse
+// The bottom of every chat. Voice first on touch screens: tap the wide bar to
+// start recording and tap again to send (the bubble beside it cancels). Holding
+// works too: hold while you talk and let go to send (slide up to cancel). A
+// small keyboard bubble on the right switches to typing. With a mouse
 // and keyboard it starts in typing mode, and the mic bubble switches to voice.
 // Phone twin: mobile/src/ui/ChatComposer.tsx.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -8,13 +9,15 @@ import { DICTATION_MAX_SECONDS, NO_DICTATION_PROVIDER, pickDictationProvider } f
 import type { Provider } from "../../shared/types";
 import { api } from "../api";
 import { DictationError, startRecording, type Recording } from "../dictation";
-import { KeyboardIcon, MicIcon } from "./Icons";
+import { CloseIcon, KeyboardIcon, MicIcon } from "./Icons";
 
 type Phase = "idle" | "starting" | "recording" | "transcribing";
 type Note = { text: string; error: boolean } | null;
 
 const CANCEL_DISTANCE = 70;
 const MIN_MS = 500;
+/** A press shorter than this is a tap: recording keeps going until the next tap. */
+const TAP_MS = 350;
 
 function touchScreen(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -56,6 +59,15 @@ export function ChatComposer({
   const pointerY = useRef(0);
   const cancelRef = useRef(false);
   const alive = useRef(true);
+  // Tap mode: recording runs on after a short press, and the next press ends it.
+  const [latched, setLatchedState] = useState(false);
+  const latchedRef = useRef(false);
+  const pressStart = useRef(0);
+  const stopTap = useRef(false);
+  const setLatched = (next: boolean) => {
+    latchedRef.current = next;
+    if (alive.current) setLatchedState(next);
+  };
 
   const setPhase = (next: Phase) => {
     phaseRef.current = next;
@@ -108,7 +120,7 @@ export function ChatComposer({
     if (Date.now() - startedAt.current < MIN_MS) {
       current.cancel();
       setPhase("idle");
-      setNote({ text: "Hold the button while you talk, then let go to send.", error: false });
+      setNote({ text: "Too short to send. Tap, talk, then tap again to send.", error: false });
       return;
     }
     setPhase("transcribing");
@@ -183,11 +195,22 @@ export function ChatComposer({
 
   const isRecording = phase === "recording" || phase === "starting";
 
+  // Tap mode ends whenever recording does (sent, cancelled, failed or at the length limit).
+  useEffect(() => {
+    if (!isRecording && latchedRef.current) setLatched(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRecording]);
+
   const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
     if (disabled) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (latchedRef.current) {
+      stopTap.current = true;
+      return;
+    }
+    pressStart.current = Date.now();
     pointerY.current = event.clientY;
     cancelRef.current = false;
     setCancelling(false);
@@ -195,7 +218,7 @@ export function ChatComposer({
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!isRecording) return;
+    if (!isRecording || latchedRef.current) return;
     const away = pointerY.current - event.clientY > CANCEL_DISTANCE;
     if (away !== cancelRef.current) {
       cancelRef.current = away;
@@ -205,7 +228,27 @@ export function ChatComposer({
 
   const onPointerUp = () => {
     if (disabled) return;
-    release();
+    if (stopTap.current) {
+      stopTap.current = false;
+      setLatched(false);
+      release();
+    } else if (!cancelRef.current && Date.now() - pressStart.current < TAP_MS && phaseRef.current !== "idle") {
+      setLatched(true);
+    } else {
+      release();
+    }
+  };
+
+  // Enter or Space on the focused bar: start, then send.
+  const onBarClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.detail !== 0 || disabled) return;
+    if (latchedRef.current) {
+      setLatched(false);
+      release();
+    } else {
+      void start();
+      if (phaseRef.current !== "idle") setLatched(true);
+    }
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -219,10 +262,11 @@ export function ChatComposer({
 
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   // While teammates work, talking or typing steers them; the square button stops them.
-  let barLabel = busy ? "Hold to talk and steer" : "Hold to talk";
+  let barLabel = busy ? "Tap to talk and steer" : "Tap to talk";
   if (disabled) barLabel = placeholder;
   else if (phase === "transcribing") barLabel = "Sending…";
   else if (cancelling) barLabel = "Let go to cancel";
+  else if (latched) barLabel = `Tap to send ${time}`;
   else if (isRecording) barLabel = `Let go to send ${time}`;
 
   const stopButton = busy ? (
@@ -231,7 +275,13 @@ export function ChatComposer({
     </button>
   ) : null;
 
-  const shownNote: Note = isRecording && !cancelling ? { text: "Listening… slide up to cancel", error: false } : note;
+  const shownNote: Note =
+    isRecording && !cancelling
+      ? {
+          text: latched ? "Listening… tap again to send" : "Listening… slide up to cancel",
+          error: false,
+        }
+      : note;
 
   return (
     <>
@@ -250,30 +300,48 @@ export function ChatComposer({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={() => {
+              stopTap.current = false;
+              if (latchedRef.current) return;
               cancelRef.current = true;
               release();
             }}
+            onClick={onBarClick}
             onContextMenu={(event) => event.preventDefault()}
-            aria-label="Hold to talk"
+            aria-label={latched ? "Tap to send" : "Tap to talk, or hold while you talk"}
           >
             <MicIcon size={18} />
             <span>{barLabel}</span>
           </button>
           {stopButton}
-          <button
-            type="button"
-            className="mode-bubble"
-            disabled={isRecording}
-            onClick={() => {
-              setNote(null);
-              setMode("keyboard");
-              window.setTimeout(() => input.current?.focus(), 0);
-            }}
-            aria-label="Type instead"
-            title="Type instead"
-          >
-            <KeyboardIcon size={20} />
-          </button>
+          {latched ? (
+            <button
+              type="button"
+              className="mode-bubble"
+              onClick={() => {
+                setLatched(false);
+                cancel();
+              }}
+              aria-label="Cancel recording"
+              title="Cancel recording"
+            >
+              <CloseIcon size={20} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="mode-bubble"
+              disabled={isRecording}
+              onClick={() => {
+                setNote(null);
+                setMode("keyboard");
+                window.setTimeout(() => input.current?.focus(), 0);
+              }}
+              aria-label="Type instead"
+              title="Type instead"
+            >
+              <KeyboardIcon size={20} />
+            </button>
+          )}
         </div>
       ) : (
         <form
