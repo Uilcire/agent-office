@@ -61,7 +61,7 @@ export function ChatList({
       return {
         id: room.id,
         name: room.name,
-        fallback: members.length === 0 ? "Empty room" : members.map((bot) => bot.name).join(", "),
+        fallback: members.length === 0 ? "Nobody here yet" : members.map((bot) => bot.name).join(", "),
         faces: members.slice(0, 2),
         isRoom: true,
         role: null,
@@ -106,7 +106,7 @@ export function ChatList({
         <h1>Chats</h1>
         {bots.length > 0 && (
           <button type="button" className="btn btn-small" onClick={onNewRoom}>
-            <TeamIcon size={16} /> Room
+            <TeamIcon size={16} /> Task force
           </button>
         )}
         <button type="button" className="btn btn-small" onClick={onHire}>
@@ -138,7 +138,7 @@ export function ChatList({
               className={filter === key ? "is-on" : undefined}
               onClick={() => setFilter(key)}
             >
-              {key === "all" ? "All" : key === "people" ? "People" : "Rooms"}
+              {key === "all" ? "All" : key === "people" ? "People" : "Task forces"}
               <span>{counts[key]}</span>
             </button>
           ))}
@@ -171,10 +171,10 @@ export function ChatList({
         </div>
       ) : shown.length === 0 ? (
         <div className="chatlist-empty">
-          <p>{q ? `Nothing matches "${query.trim()}".` : filter === "rooms" ? "No meeting rooms yet." : "No teammates yet."}</p>
+          <p>{q ? `Nothing matches "${query.trim()}".` : filter === "rooms" ? "No task forces yet." : "No teammates yet."}</p>
           {filter === "rooms" && !q && bots.length > 0 && (
             <button type="button" className="btn" onClick={onNewRoom}>
-              New room
+              New task force
             </button>
           )}
         </div>
@@ -200,7 +200,7 @@ export function ChatList({
                     <span className="chatlist-top">
                       <strong>{row.name}</strong>
                       {row.isRoom ? (
-                        <span className="chatlist-tag">Room</span>
+                        <span className="chatlist-tag">Task force</span>
                       ) : (
                         row.role && <span className="chatlist-tag is-role">{row.role}</span>
                       )}

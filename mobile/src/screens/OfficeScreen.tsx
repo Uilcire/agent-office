@@ -141,7 +141,7 @@ export function OfficeScreen({
 
       {bots.length > 0 && (
         <View style={styles.rooms}>
-          <Text style={styles.roomsTitle}>Meeting rooms</Text>
+          <Text style={styles.roomsTitle}>Task forces</Text>
           {rooms.map((room) => {
             const members = room.memberIds
               .map((id) => bots.find((bot) => bot.id === id))
@@ -152,7 +152,7 @@ export function OfficeScreen({
               <Pressable
                 key={room.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Open the room ${room.name}${live ? ', in a meeting' : unread[room.id] ? ', new messages' : ''}`}
+                accessibilityLabel={`Open the task force ${room.name}${live ? ', in a meeting' : unread[room.id] ? ', new messages' : ''}`}
                 style={({ pressed }) => [styles.card, styles.roomCard, pressed && styles.pressed]}
                 onPress={() => onOpenChat(room.id)}
               >
@@ -171,7 +171,7 @@ export function OfficeScreen({
                     {speaker
                       ? `${speaker.name} is talking`
                       : live
-                        ? 'In a meeting…'
+                        ? 'Working together…'
                         : (room.lastMessage?.content ?? `${members.length} teammate${members.length === 1 ? '' : 's'}`)}
                   </Text>
                 </View>
@@ -184,7 +184,7 @@ export function OfficeScreen({
             onPress={onNewRoom}
             style={({ pressed }) => [styles.card, styles.empty, styles.newRoom, pressed && styles.pressed]}
           >
-            <Text style={styles.newRoomText}>+ New room</Text>
+            <Text style={styles.newRoomText}>+ New task force</Text>
           </Pressable>
         </View>
       )}

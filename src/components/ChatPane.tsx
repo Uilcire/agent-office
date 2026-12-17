@@ -259,10 +259,10 @@ export function ChatPane({
   const empty = entries !== undefined && entries.length === 0 && !busy;
   const placeholder = busy
     ? isRoom
-      ? "Steer the room while they work"
+      ? "Steer the task force while they work"
       : `Steer ${title} while they work`
     : isRoom
-      ? "Message the room, or @name"
+      ? "Message the task force, or @name"
       : `Message ${title}`;
 
   return (
@@ -281,7 +281,7 @@ export function ChatPane({
           className="icon-btn"
           onClick={onEdit}
           aria-label={`Edit ${title}`}
-          title={isRoom ? "Edit room" : "Edit teammate"}
+          title={isRoom ? "Edit task force" : "Edit teammate"}
         >
           <PencilIcon size={19} />
         </button>
@@ -321,7 +321,7 @@ export function ChatPane({
 
         {empty && (
           <div className="chat-empty">
-            <h2>{isRoom ? "The room is ready" : `Say hi to ${title}`}</h2>
+            <h2>{isRoom ? "The task force is ready" : `Say hi to ${title}`}</h2>
             <p>
               {isRoom
                 ? "Whoever is most relevant answers first, and the others join in only if they have something to add. Write @name to ask someone directly."

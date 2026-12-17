@@ -10,7 +10,7 @@ import { Avatar } from '../ui/Face';
 import { Button, Chip, Field, Input, Sheet } from '../ui/controls';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
-const NAME_IDEAS = ['War Room', 'Brainstorm', 'Stand-up', 'Think Tank', "Writers' Room", 'Lab'];
+const NAME_IDEAS = ['Q3 launch', 'Website refresh', 'Pricing', 'Hiring', 'Research sprint', 'Fundraise'];
 
 export function RoomForm({
   room,
@@ -54,24 +54,24 @@ export function RoomForm({
 
   return (
     <Sheet
-      title={room ? `Edit ${room.name}` : 'New meeting room'}
+      title={room ? `Edit ${room.name}` : 'New task force'}
       onClose={onClose}
       footer={
         <>
-          {room && onDelete && <Button kind="danger" label="Delete room" onPress={onDelete} />}
+          {room && onDelete && <Button kind="danger" label="Delete task force" onPress={onDelete} />}
           <View style={{ flex: 1 }} />
           <Button label="Cancel" onPress={onClose} />
           <Button
             kind="primary"
-            label={saving ? 'Saving…' : room ? 'Save' : 'Open room'}
+            label={saving ? 'Saving…' : room ? 'Save' : 'Start task force'}
             disabled={!ready || saving}
             onPress={() => void submit()}
           />
         </>
       }
     >
-      <Field label="Room name">
-        <Input value={name} maxLength={LIMITS.roomName} placeholder="e.g. War Room" onChangeText={setName} />
+      <Field label="What is it for?">
+        <Input value={name} maxLength={LIMITS.roomName} placeholder="e.g. Q3 launch" onChangeText={setName} />
         {!room && (
           <View style={styles.chips}>
             {NAME_IDEAS.map((idea) => (
@@ -82,7 +82,7 @@ export function RoomForm({
       </Field>
 
       <Field
-        label={`Who is in the room (${memberIds.length} of up to ${LIMITS.roomMembers})`}
+        label={`Who is on it (${memberIds.length} of up to ${LIMITS.roomMembers})`}
         hint="The numbers are the speaking order: teammates answer one after another, each hearing the ones before."
       >
         <View style={styles.members}>

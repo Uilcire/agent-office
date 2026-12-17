@@ -120,7 +120,7 @@ function Main() {
     confirm(
       'Clear this chat?',
       open.kind === 'room'
-        ? `Every message in ${name} will be deleted. The room itself stays. This cannot be undone.`
+        ? `Every message in ${name} will be deleted. The task force itself stays. This cannot be undone.`
         : `Every message with ${name} will be deleted. ${name} stays in the office. This cannot be undone.`,
       'Clear chat',
       () => void office.clearChat(openId),
@@ -268,7 +268,7 @@ function Main() {
               ? () =>
                   confirm(
                     `Let ${dialogBot.name} go?`,
-                    `${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every room. This cannot be undone.`,
+                    `${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every task force. This cannot be undone.`,
                     'Let go',
                     () => {
                       closeDialog();
@@ -297,8 +297,8 @@ function Main() {
               ? () =>
                   confirm(
                     `Delete ${dialogRoom.name}?`,
-                    'The room and every message in it will be deleted. The teammates stay in the office. This cannot be undone.',
-                    'Delete room',
+                    'The task force and every message in it will be deleted. The teammates stay in the office. This cannot be undone.',
+                    'Delete task force',
                     () => {
                       closeDialog();
                       setChatId((current) => (current === dialogRoom.id ? null : current));

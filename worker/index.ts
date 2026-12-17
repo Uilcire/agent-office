@@ -133,14 +133,14 @@ function parseHrTurns(value: unknown): HrTurn[] {
 }
 
 async function parseRoomInput(database: D1Database, b: Record<string, unknown>): Promise<RoomInput> {
-  const name = text(b.name, "Room name", LIMITS.roomName);
-  if (!Array.isArray(b.memberIds)) throw new InputError("Pick who is in the room.");
+  const name = text(b.name, "Task force name", LIMITS.roomName);
+  if (!Array.isArray(b.memberIds)) throw new InputError("Pick who is on the task force.");
   const wanted = [...new Set(b.memberIds.filter((id): id is string => typeof id === "string"))];
   const { bots } = await db.loadOffice(database);
   const memberIds = wanted.filter((id) => bots.some((bot) => bot.id === id));
-  if (memberIds.length === 0) throw new InputError("Pick at least one teammate for the room.");
+  if (memberIds.length === 0) throw new InputError("Pick at least one teammate for the task force.");
   if (memberIds.length > LIMITS.roomMembers) {
-    throw new InputError(`A room seats at most ${LIMITS.roomMembers} teammates.`);
+    throw new InputError(`A task force has at most ${LIMITS.roomMembers} teammates.`);
   }
   return { name, memberIds };
 }
@@ -265,7 +265,7 @@ app.post("/api/rooms", async (c) => {
 
 app.put("/api/rooms/:id", async (c) => {
   const id = c.req.param("id");
-  if (!(await db.getRoom(c.env.DB, id))) return c.json({ error: "That room no longer exists." }, 404);
+  if (!(await db.getRoom(c.env.DB, id))) return c.json({ error: "That task force no longer exists." }, 404);
   const input = await parseRoomInput(c.env.DB, await readBody(c.req.raw));
   await db.updateRoom(c.env.DB, id, input.name, input.memberIds);
   return c.json(await db.getRoom(c.env.DB, id));
@@ -393,9 +393,9 @@ app.post("/api/chats/:id/messages", async (c) => {
 
   const members = room ? room.memberIds.map((id) => botsById.get(id)).filter((bot): bot is Bot => bot !== undefined) : [];
   if (dmBot) {
-    if (continuing) throw new InputError("Only a room can keep a discussion going.");
+    if (continuing) throw new InputError("Only a task force can keep a discussion going.");
   } else {
-    if (members.length === 0) throw new InputError("This room has no teammates in it. Add some first.");
+    if (members.length === 0) throw new InputError("This task force has no teammates on it. Add some first.");
     if (continuing && earlier.length === 0) throw new InputError("There is nothing to discuss yet. Send a message first.");
   }
 

@@ -25,19 +25,19 @@ export function dmSystemPrompt(bot: Bot, officeName: string): string {
   ].join("\n\n");
 }
 
-/** Standing instructions for a group meeting. */
+/** Standing instructions for a task force: a small group chat about one project. */
 export function roomSystemPrompt(bot: Bot, room: Room, members: Bot[], officeName: string): string {
   const others = members.filter((m) => m.id !== bot.id);
   const roster =
     others.length === 0
-      ? "No other teammates are in the room; it is just you and the user."
-      : `The other teammates in the room are: ${others.map((m) => `${m.name} (${m.role})`).join(", ")}.`;
+      ? "No other teammates are on this task force; it is just you and the user."
+      : `The other teammates on the task force are: ${others.map((m) => `${m.name} (${m.role})`).join(", ")}.`;
   const example = others[0]?.name ?? "Name";
   return [
     identity(bot, officeName),
-    `You are in a group meeting in the room "${room.name}" with the user. ${roster} The meeting runs like a real one: whoever has the most to contribute to what was just said speaks next, and not everyone needs to speak. You have been given the floor now.`,
+    `You are on a task force called "${room.name}" with the user: a small group chat focused on that one project. ${roster} Keep the discussion on that project. It runs like a good working session: whoever has the most to contribute to what was just said speaks next, and not everyone needs to speak. You have been given the floor now.`,
     `How the transcript is written: a message from someone else starts with their name in square brackets, such as "[User]: ..." for the user or "[${example}]: ..." for a teammate. Your own earlier messages appear with no prefix.`,
-    `Write only your own message, as ${bot.name}, with no name prefix, and never write lines for anyone else. Speak the way people do in a meeting: usually a few sentences. Respond to what the others actually said: build on it, disagree with it, or move the work forward, and bring the angle your job gives you. Do not repeat a point that has already been made.`,
+    `Write only your own message, as ${bot.name}, with no name prefix, and never write lines for anyone else. Speak the way people do in a working session: usually a few sentences. Respond to what the others actually said: build on it, disagree with it, or move the work forward, and bring the angle your job gives you. Do not repeat a point that has already been made.`,
     others.length > 0
       ? `If a teammate should weigh in, mention them with @ and their name, for example "@${example}, can you check that?", and they will speak next.`
       : "",
