@@ -17,6 +17,7 @@ import type {
   Settings,
 } from '../../../shared/types';
 import { normalizeAvatar } from '../../../shared/avatar';
+import type { FileEntry, FileStore, OfficeFile } from '../../../shared/tools';
 import { uuid } from './id';
 
 // Each entry upgrades the database by one version. Never edit an entry that
@@ -65,6 +66,13 @@ const MIGRATIONS: string[] = [
    );`,
   // 2: the resume HR writes when a teammate is hired (the web app's third migration).
   `ALTER TABLE bots ADD COLUMN resume TEXT;`,
+  // 3: the shared workspace of Markdown files (the web app's fourth migration).
+  `CREATE TABLE files (
+     path TEXT PRIMARY KEY,
+     content TEXT NOT NULL,
+     updated_at INTEGER NOT NULL,
+     updated_by TEXT
+   );`,
 ];
 
 const KEY_SCHEMA = 'schema_version';
@@ -476,3 +484,54 @@ export async function clearMessages(chatId: string): Promise<void> {
   const db = await database();
   await db.runAsync('DELETE FROM messages WHERE chat_id = ?', chatId);
 }
+
+// ---------- the file workspace ----------
+
+interface FileRow {
+  path: string;
+  content: string;
+  size: number;
+  updated_at: number;
+  updated_by: string | null;
+}
+
+function toEntry(row: Omit<FileRow, 'content'>): FileEntry {
+  return { path: row.path, size: row.size, updatedAt: row.updated_at, updatedBy: row.updated_by };
+}
+
+export async function listFiles(): Promise<FileEntry[]> {
+  const db = await database();
+  const rows = await db.getAllAsync<Omit<FileRow, 'content'>>(
+    'SELECT path, length(content) AS size, updated_at, updated_by FROM files ORDER BY path COLLATE NOCASE',
+  );
+  return rows.map(toEntry);
+}
+
+export async function readFile(path: string): Promise<OfficeFile | null> {
+  const db = await database();
+  const row = await db.getFirstAsync<FileRow>(
+    'SELECT path, content, length(content) AS size, updated_at, updated_by FROM files WHERE path = ?',
+    path,
+  );
+  return row ? { ...toEntry(row), content: row.content } : null;
+}
+
+export async function writeFile(path: string, content: string, authorId: string | null): Promise<void> {
+  const db = await database();
+  await db.runAsync(
+    `INSERT INTO files (path, content, updated_at, updated_by) VALUES (?, ?, ?, ?)
+     ON CONFLICT(path) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    path,
+    content,
+    Date.now(),
+    authorId,
+  );
+}
+
+export async function deleteFile(path: string): Promise<void> {
+  const db = await database();
+  await db.runAsync('DELETE FROM files WHERE path = ?', path);
+}
+
+/** The workspace as the tools see it. */
+export const fileStore: FileStore = { list: listFiles, read: readFile, write: writeFile };

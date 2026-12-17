@@ -42,6 +42,7 @@ import {
 } from "./llm";
 import { NO_DICTATION_PROVIDER, pickDictationProvider } from "../shared/speech";
 import { transcribe } from "./speech";
+import { FILE_LIMITS, normalizeFilePath } from "../shared/tools";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -306,6 +307,37 @@ app.post("/api/transcribe", async (c) => {
 // ---------- chats ----------
 // A chat id is a bot's id (the one-to-one chat with that bot) or a room's id.
 
+// ---------- the file workspace ----------
+
+app.get("/api/files", async (c) => c.json({ files: await db.listFiles(c.env.DB) }));
+
+app.get("/api/file", async (c) => {
+  const file = await db.readFile(c.env.DB, filePath(c.req.query("path")));
+  return file ? c.json({ file }) : c.json({ error: "That file no longer exists." }, 404);
+});
+
+app.put("/api/file", async (c) => {
+  const body = await readBody(c.req.raw);
+  const path = filePath(body.path);
+  if (typeof body.content !== "string") throw new InputError("The file's content is missing.");
+  if (body.content.length > FILE_LIMITS.content) throw new InputError(`A file can hold at most ${FILE_LIMITS.content} characters.`);
+  await db.writeFile(c.env.DB, path, body.content, null);
+  return c.json({ file: await db.readFile(c.env.DB, path) });
+});
+
+app.delete("/api/file", async (c) => {
+  await db.deleteFile(c.env.DB, filePath(c.req.query("path")));
+  return c.json({ ok: true });
+});
+
+function filePath(raw: unknown): string {
+  try {
+    return normalizeFilePath(raw);
+  } catch (err) {
+    throw new InputError(err instanceof Error ? err.message : "That is not a usable file path.");
+  }
+}
+
 app.get("/api/chats/:id/messages", async (c) => {
   return c.json(await db.listMessages(c.env.DB, c.req.param("id")));
 });
@@ -411,6 +443,9 @@ app.post("/api/chats/:id/messages", async (c) => {
                   turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
                   signal: abort.signal,
                   onText,
+                  // Wrapped: Workers refuse a fetch called with another object as `this`.
+                  tools: { files: db.fileStore(database), authorId: bot.id, fetch: (url, init) => fetch(url, init), signal: abort.signal },
+                  onActivity: (label) => send({ type: "activity", label }),
                 })
               : await streamDemoReply({ line: demoLine(bot, room !== null), signal: abort.signal, onText });
           } catch (err) {

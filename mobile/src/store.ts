@@ -45,6 +45,8 @@ export interface Turn {
   /** Who is writing; null in the short gaps between speakers in a room. */
   authorId: string | null;
   text: string;
+  /** What the author is doing with a tool right now, such as "Searching the web for …". */
+  activity?: string;
 }
 
 export interface Office {
@@ -285,6 +287,9 @@ export function useOffice(): Office {
                 turn.text += event.text;
                 setTurn({ authorId: turn.authorId, text: turn.text });
               }
+              break;
+            case "activity":
+              if (turn) setTurn({ authorId: turn.authorId, text: turn.text, activity: event.label || undefined });
               break;
             case "message":
               turn = null;

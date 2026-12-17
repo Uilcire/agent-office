@@ -4,6 +4,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Effort, Message } from "../shared/types";
 import type { ProviderSecret } from "./db";
+import {
+  AGENT_TOOLS,
+  MAX_TOOL_ROUNDS,
+  OpenAiToolCalls,
+  TOOLS_PROMPT,
+  openAiTools,
+  parseToolInput,
+  runTool,
+  textJoiner,
+  toolActivity,
+  type ToolContext,
+} from "../shared/tools";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -128,100 +140,160 @@ interface CompletionOptions {
   turns: ChatTurn[];
   signal: AbortSignal;
   onText: (delta: string) => void;
+  /** Lets the model search the web and use the file workspace. Left out, it only writes text. */
+  tools?: ToolContext;
+  /** Says what a tool is doing ("Searching the web for …"), and "" once it is done. */
+  onActivity?: (label: string) => void;
 }
 
 async function streamAnthropic(opts: CompletionOptions): Promise<ReplyResult> {
   const client = new Anthropic({ apiKey: opts.provider.apiKey });
-  let text = "";
+  const out = textJoiner(opts.onText);
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [...opts.turns];
+  const tools = opts.tools
+    ? AGENT_TOOLS.map((tool) => ({ ...tool, eager_input_streaming: true }))
+    : undefined;
   try {
-    const stream = client.beta.messages.stream(
-      {
-        model: opts.model,
-        max_tokens: 64000,
-        system: opts.system,
-        messages: opts.turns,
-        output_config: { effort: opts.effort },
-        // Reuses the unchanged start of a long conversation at a lower price.
-        cache_control: { type: "ephemeral" },
-        // If the chosen model declines a request for policy reasons, let the
-        // API retry it on that model's default substitute within the same call.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-      },
-      { signal: opts.signal },
-    );
-    stream.on("text", (delta) => {
-      text += delta;
-      opts.onText(delta);
-    });
-    const final = await stream.finalMessage();
-    if (final.stop_reason === "refusal") return { text, note: "refused" };
-    if (final.stop_reason === "max_tokens") return { text, note: "truncated" };
-    return { text, note: null };
+    for (let round = 0; ; round++) {
+      // The last round gets no tools, so the reply ends in an answer.
+      const offerTools = tools && round < MAX_TOOL_ROUNDS;
+      out.newRound();
+      const stream = client.beta.messages.stream(
+        {
+          model: opts.model,
+          max_tokens: 64000,
+          system: opts.tools ? `${opts.system}\n\n${TOOLS_PROMPT}` : opts.system,
+          messages,
+          ...(offerTools ? { tools } : {}),
+          output_config: { effort: opts.effort },
+          // Reuses the unchanged start of a long conversation at a lower price.
+          cache_control: { type: "ephemeral" },
+          // If the chosen model declines a request for policy reasons, let the
+          // API retry it on that model's default substitute within the same call.
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+        },
+        { signal: opts.signal },
+      );
+      stream.on("text", (delta) => out.push(delta));
+      const final = await stream.finalMessage();
+      if (final.stop_reason === "refusal") return { text: out.text, note: "refused" };
+      if (final.stop_reason === "max_tokens") return { text: out.text, note: "truncated" };
+      if (final.stop_reason !== "tool_use" || !opts.tools) return { text: out.text, note: null };
+
+      messages.push({ role: "assistant", content: final.content });
+      const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
+      for (const block of final.content) {
+        if (block.type !== "tool_use") continue;
+        opts.onActivity?.(toolActivity(block.name, block.input));
+        const outcome = await runTool(block.name, block.input, opts.tools);
+        results.push({ type: "tool_result", tool_use_id: block.id, content: outcome.content, is_error: outcome.isError || undefined });
+      }
+      opts.onActivity?.("");
+      messages.push({ role: "user", content: results });
+    }
   } catch (err) {
-    if (opts.signal.aborted || err instanceof Anthropic.APIUserAbortError) return { text, note: "stopped" };
+    if (opts.signal.aborted || err instanceof Anthropic.APIUserAbortError) return { text: out.text, note: "stopped" };
     throw err;
   }
 }
 
-async function streamOpenAi(opts: CompletionOptions): Promise<ReplyResult> {
-  let text = "";
-  let note: Message["note"] = null;
-  try {
-    const response = await openAiFetch(opts.provider, "/chat/completions", {
-      method: "POST",
-      signal: opts.signal,
-      body: JSON.stringify({
-        model: opts.model,
-        stream: true,
-        messages: [{ role: "system", content: opts.system }, ...opts.turns],
-      }),
-    });
-    if (!response.ok) throw await openAiFailure(response, opts.provider);
-    if (!response.body) throw new ProviderError(`${opts.provider.name} sent an empty response.`);
+type OpenAiMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: unknown[] }
+  | { role: "tool"; tool_call_id: string; content: string };
 
-    // The reply arrives as server-sent events: lines of `data: {json}`, ending with `data: [DONE]`.
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffered = "";
-    let finished = false;
-    while (!finished) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffered += decoder.decode(value, { stream: true });
-      let newline: number;
-      while ((newline = buffered.indexOf("\n")) !== -1) {
-        const line = buffered.slice(0, newline).trim();
-        buffered = buffered.slice(newline + 1);
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (data === "[DONE]") {
-          finished = true;
-          break;
-        }
-        let chunk: {
-          choices?: { delta?: { content?: unknown }; finish_reason?: string | null }[];
-          error?: { message?: string };
-        };
-        try {
-          chunk = JSON.parse(data);
-        } catch {
+async function streamOpenAi(opts: CompletionOptions): Promise<ReplyResult> {
+  const out = textJoiner(opts.onText);
+  let note: Message["note"] = null;
+  const messages: OpenAiMessage[] = [
+    { role: "system", content: opts.tools ? `${opts.system}\n\n${TOOLS_PROMPT}` : opts.system },
+    ...opts.turns,
+  ];
+  // Cleared if the provider turns tools down, so the reply still happens without them.
+  let useTools = opts.tools !== undefined;
+  try {
+    for (let round = 0; ; round++) {
+      const offerTools = useTools && round < MAX_TOOL_ROUNDS;
+      out.newRound();
+      const response = await openAiFetch(opts.provider, "/chat/completions", {
+        method: "POST",
+        signal: opts.signal,
+        body: JSON.stringify({ model: opts.model, stream: true, messages, ...(offerTools ? { tools: openAiTools() } : {}) }),
+      });
+      if (!response.ok) {
+        if (offerTools && round === 0 && response.status === 400) {
+          useTools = false;
+          messages[0] = { role: "system", content: opts.system };
+          round--;
           continue;
         }
-        if (chunk.error) throw new ProviderError(`${opts.provider.name} reported an error: ${chunk.error.message ?? "unknown"}`);
-        const choice = chunk.choices?.[0];
-        const delta = choice?.delta?.content;
-        if (typeof delta === "string" && delta !== "") {
-          text += delta;
-          opts.onText(delta);
-        }
-        if (choice?.finish_reason === "length") note = "truncated";
-        if (choice?.finish_reason === "content_filter") note = "refused";
+        throw await openAiFailure(response, opts.provider);
       }
+      if (!response.body) throw new ProviderError(`${opts.provider.name} sent an empty response.`);
+
+      const calls = new OpenAiToolCalls();
+      let roundText = "";
+      let finish: string | null = null;
+      // The reply arrives as server-sent events: lines of `data: {json}`, ending with `data: [DONE]`.
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffered = "";
+      let finished = false;
+      while (!finished) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffered += decoder.decode(value, { stream: true });
+        let newline: number;
+        while ((newline = buffered.indexOf("\n")) !== -1) {
+          const line = buffered.slice(0, newline).trim();
+          buffered = buffered.slice(newline + 1);
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (data === "[DONE]") {
+            finished = true;
+            break;
+          }
+          let chunk: {
+            choices?: { delta?: { content?: unknown; tool_calls?: unknown }; finish_reason?: string | null }[];
+            error?: { message?: string };
+          };
+          try {
+            chunk = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          if (chunk.error) throw new ProviderError(`${opts.provider.name} reported an error: ${chunk.error.message ?? "unknown"}`);
+          const choice = chunk.choices?.[0];
+          const delta = choice?.delta?.content;
+          if (typeof delta === "string" && delta !== "") {
+            roundText += delta;
+            out.push(delta);
+          }
+          calls.add(choice?.delta?.tool_calls);
+          if (choice?.finish_reason) finish = choice.finish_reason;
+        }
+      }
+      if (finish === "length") note = "truncated";
+      if (finish === "content_filter") note = "refused";
+      const toolCalls = calls.list;
+      if (!opts.tools || !offerTools || toolCalls.length === 0 || note) return { text: out.text, note };
+
+      messages.push({
+        role: "assistant",
+        content: roundText || null,
+        tool_calls: toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } })),
+      });
+      for (const call of toolCalls) {
+        const input = parseToolInput(call.arguments);
+        opts.onActivity?.(toolActivity(call.name, input));
+        const outcome = await runTool(call.name, input, opts.tools);
+        messages.push({ role: "tool", tool_call_id: call.id, content: outcome.isError ? `Error: ${outcome.content}` : outcome.content });
+      }
+      opts.onActivity?.("");
     }
-    return { text, note };
   } catch (err) {
-    if (opts.signal.aborted) return { text, note: "stopped" };
+    if (opts.signal.aborted) return { text: out.text, note: "stopped" };
     throw err;
   }
 }

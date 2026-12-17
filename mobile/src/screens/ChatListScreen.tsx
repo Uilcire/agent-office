@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     overflow: 'hidden',
   },
-  roleTag: { flexShrink: 1, color: '#4a4752', backgroundColor: colors.sand },
+  roleTag: { flexShrink: 1, color: '#2a4a75', backgroundColor: '#e5edf7' },
   time: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   preview: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   typing: { fontStyle: 'italic', color: colors.green },

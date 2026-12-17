@@ -12,6 +12,7 @@ import type {
   Settings,
   StreamEvent,
 } from "../shared/types";
+import type { FileEntry, OfficeFile } from "../shared/tools";
 
 export class ApiError extends Error {}
 
@@ -40,6 +41,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  files: () => request<{ files: FileEntry[] }>("GET", "/api/files").then((r) => r.files),
+  readFile: (path: string) => request<{ file: OfficeFile }>("GET", `/api/file?path=${encodeURIComponent(path)}`).then((r) => r.file),
+  writeFile: (path: string, content: string) =>
+    request<{ file: OfficeFile }>("PUT", "/api/file", { path, content }).then((r) => r.file),
+  deleteFile: (path: string) => request<{ ok: true }>("DELETE", `/api/file?path=${encodeURIComponent(path)}`),
   state: () => request<AppState>("GET", "/api/state"),
   saveOfficeName: (officeName: string) => request<Settings>("PUT", "/api/settings/office-name", { officeName }),
 

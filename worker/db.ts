@@ -10,6 +10,7 @@ import type {
   Room,
   Settings,
 } from "../shared/types";
+import type { FileEntry, FileStore, OfficeFile } from "../shared/tools";
 import { normalizeAvatar } from "../shared/avatar";
 
 // ---------- schema ----------
@@ -67,6 +68,15 @@ const MIGRATIONS: string[][] = [
   ],
   // 3: the resume HR writes when it hires a bot
   [`ALTER TABLE bots ADD COLUMN resume TEXT`],
+  // 4: the shared workspace of Markdown files teammates read and write
+  [
+    `CREATE TABLE files (
+       path TEXT PRIMARY KEY,
+       content TEXT NOT NULL,
+       updated_at INTEGER NOT NULL,
+       updated_by TEXT
+     )`,
+  ],
 ];
 
 const KEY_SCHEMA = "schema_version";
@@ -447,4 +457,56 @@ export async function insertMessage(db: D1Database, message: Message): Promise<v
 
 export async function clearMessages(db: D1Database, chatId: string): Promise<void> {
   await db.prepare("DELETE FROM messages WHERE chat_id = ?").bind(chatId).run();
+}
+
+// ---------- the file workspace ----------
+
+interface FileRow {
+  path: string;
+  content: string;
+  size: number;
+  updated_at: number;
+  updated_by: string | null;
+}
+
+function toEntry(row: Omit<FileRow, "content">): FileEntry {
+  return { path: row.path, size: row.size, updatedAt: row.updated_at, updatedBy: row.updated_by };
+}
+
+export async function listFiles(db: D1Database): Promise<FileEntry[]> {
+  const { results } = await db
+    .prepare("SELECT path, length(content) AS size, updated_at, updated_by FROM files ORDER BY path COLLATE NOCASE")
+    .all<Omit<FileRow, "content">>();
+  return results.map(toEntry);
+}
+
+export async function readFile(db: D1Database, path: string): Promise<OfficeFile | null> {
+  const row = await db
+    .prepare("SELECT path, content, length(content) AS size, updated_at, updated_by FROM files WHERE path = ?")
+    .bind(path)
+    .first<FileRow>();
+  return row ? { ...toEntry(row), content: row.content } : null;
+}
+
+export async function writeFile(db: D1Database, path: string, content: string, authorId: string | null): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO files (path, content, updated_at, updated_by) VALUES (?, ?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .bind(path, content, Date.now(), authorId)
+    .run();
+}
+
+export async function deleteFile(db: D1Database, path: string): Promise<void> {
+  await db.prepare("DELETE FROM files WHERE path = ?").bind(path).run();
+}
+
+/** The workspace as the tools see it. */
+export function fileStore(db: D1Database): FileStore {
+  return {
+    list: () => listFiles(db),
+    read: (path) => readFile(db, path),
+    write: (path, content, authorId) => writeFile(db, path, content, authorId),
+  };
 }

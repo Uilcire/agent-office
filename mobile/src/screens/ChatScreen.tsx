@@ -82,24 +82,28 @@ function BotRow({
   showName,
   text,
   message,
+  activity,
 }: {
   author: Bot | null;
   showName: boolean;
+  /** What the author is doing with a tool, shown while they work. */
+  activity?: string;
   /** The text so far; empty while the author has not written anything yet. */
   text: string;
   /** The saved message, once the reply is finished. */
   message: Message | null;
 }) {
-  if (!text && !message) {
-    // Nothing written yet: a typing indicator rather than an empty bubble.
-    return (
-      <View style={styles.typingRow} accessibilityRole="text">
-        <TypingDots />
-        <Text style={styles.typingText}>{author?.name ?? 'A teammate'} is typing</Text>
-      </View>
-    );
-  }
+  const name = author?.name ?? 'A teammate';
+  const typing = (
+    <View style={styles.typingRow} accessibilityRole="text">
+      <TypingDots />
+      <Text style={styles.typingText}>{activity ? `${name}: ${activity}…` : `${name} is typing`}</Text>
+    </View>
+  );
+  // Nothing written yet: a typing indicator rather than an empty bubble.
+  if (!text && !message) return typing;
   return (
+    <>
     <View style={styles.botRow}>
       {author ? <Avatar config={author.avatar} size={32} /> : <View style={styles.goneAvatar} />}
       <View style={styles.botBody}>
@@ -115,6 +119,8 @@ function BotRow({
         )}
       </View>
     </View>
+    {activity ? typing : null}
+    </>
   );
 }
 
@@ -404,7 +410,7 @@ export function ChatScreen({
           return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} />;
         })}
 
-        {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} />}
+        {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}
 
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
@@ -515,7 +521,7 @@ const styles = StyleSheet.create({
   typingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 4 },
   typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12 },
   typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8a8690' },
-  typingText: { fontFamily: fonts.body, fontSize: 15, color: colors.muted },
+  typingText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 15, color: colors.muted },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   error: {
     color: colors.red,
