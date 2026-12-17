@@ -41,7 +41,7 @@ import * as db from './db';
 import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from './hr';
 import { uuid } from './id';
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
-import { PHONE_PROMPT } from '../../../shared/tools';
+import { PHONE_PROMPT, WRITING_PROMPT } from '../../../shared/tools';
 
 /** A failure with a message to show the user. */
 export class ApiError extends Error {}
@@ -324,7 +324,7 @@ export async function sendMessage(
               model: bot.model,
               effort: bot.effort,
               // Everything here is read on a phone.
-              system: `${room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName)}\n\n${PHONE_PROMPT}`,
+              system: `${room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName)}\n\n${WRITING_PROMPT}\n\n${PHONE_PROMPT}`,
               turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
               signal,
               onText,
