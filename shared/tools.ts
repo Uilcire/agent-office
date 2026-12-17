@@ -115,8 +115,23 @@ export const AGENT_TOOLS: ToolSpec[] = [
 /** Added to a teammate's instructions when tools are on. */
 export const TOOLS_PROMPT = `You have tools. Use web_search and read_web_page when an answer depends on current or specific facts, and say where a fact came from with its link. The office has a shared workspace of Markdown files: use list_files, read_file and write_file to keep notes, plans and drafts there when the user asks for a document or when work should outlast the chat. When you mention a workspace file, link it like [plan.md](file:notes/plan.md) so the user can tap it to open the file; don't write a bare path. Keep using a tool only as long as it helps; then answer.`;
 
+/**
+ * Added to every teammate's instructions, on the web and the phone: how to
+ * write so replies and files read easily (answer first, short chunks, narrow
+ * tables). See the readability research in the project's docs.
+ */
+export const WRITING_PROMPT = `How to write:
+- Open with the answer, decision or ask in the first sentence. Reasons and details come after. No preamble and no closing recap.
+- Keep a chat reply to about one phone screen (roughly 150 words, or 150 Chinese characters). If there is more, and you can write workspace files, put the full version in a file and reply with the conclusion and a link to it.
+- One idea per paragraph, two to four sentences. Keep sentences under about 25 words (about 40 Chinese characters).
+- Headings state the point ("Migration slips to Friday"), not the topic ("Status"). Someone reading only the headings and first sentences should get the whole story.
+- Put the key word first in each sentence and bullet. Use numbers, dates and names rather than vague adjectives.
+- Lists have at most seven items; group longer ones under subheadings.
+- Use a table only to compare items on the same attributes, with at most three short columns and no sentences in cells. With more attributes, write a short block per item instead: a bold item name, then one bullet per attribute.
+- In a file or report, start with a three to five line summary (the conclusion, why, and what the user needs to do), then sections in order of importance.`;
+
 /** Added to a teammate's instructions when the user reads on a phone. */
-export const PHONE_PROMPT = `The user is reading this on a phone. Keep the layout narrow: no tables with more than two columns (use a short list per item instead), short paragraphs, and short lines in code blocks.`;
+export const PHONE_PROMPT = `The user is reading this on a phone. Keep the layout narrow: no tables with more than two columns (use a short block per item instead), short paragraphs, and short lines in code blocks.`;
 
 /** Thrown for unusable tool input; its message goes back to the model. */
 export class ToolInputError extends Error {}
