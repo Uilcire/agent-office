@@ -61,8 +61,8 @@ export interface Office {
   chatErrors: Record<string, string | undefined>;
   /** Chats with a finished reply the user has not opened yet. */
   unread: Record<string, boolean | undefined>;
-  /** Ids of bots that are writing right now, in any chat. */
-  typingBots: Set<string>;
+  /** Bots that are working right now, in any chat, with what they are doing ("" when just writing). */
+  typingBots: Map<string, string>;
   reload: () => Promise<void>;
   setOpenChat: (chatId: string | null) => void;
   hire: (input: BotInput) => Promise<Bot>;
@@ -213,7 +213,33 @@ export function useOffice(): Office {
 
   const send = useCallback(
     async (chatId: string, content: string | null) => {
-      if (controllers.current[chatId]) return false;
+      if (controllers.current[chatId]) {
+        // Teammates are mid-task: the message steers them instead of starting a new round.
+        if (content === null) return false;
+        const pending: Message = {
+          id: `pending-${Date.now()}`,
+          chatId,
+          sender: "user",
+          authorId: null,
+          content,
+          note: null,
+          createdAt: Date.now(),
+        };
+        append(chatId, pending);
+        try {
+          const saved = await api.steer(chatId, content);
+          setMessages((all) => ({
+            ...all,
+            [chatId]: (all[chatId] ?? []).map((entry) => (entry.id === pending.id ? saved : entry)),
+          }));
+          touch(chatId, saved);
+          return true;
+        } catch (err) {
+          setMessages((all) => ({ ...all, [chatId]: (all[chatId] ?? []).filter((entry) => entry.id !== pending.id) }));
+          setChatErrors((all) => ({ ...all, [chatId]: errorText(err) }));
+          return false;
+        }
+      }
       const controller = new AbortController();
       controllers.current[chatId] = controller;
 
@@ -392,8 +418,8 @@ export function useOffice(): Office {
   }, []);
 
   const typingBots = useMemo(() => {
-    const ids = new Set<string>();
-    for (const turn of Object.values(streaming)) if (turn?.authorId) ids.add(turn.authorId);
+    const ids = new Map<string, string>();
+    for (const turn of Object.values(streaming)) if (turn?.authorId) ids.set(turn.authorId, turn.activity ?? "");
     return ids;
   }, [streaming]);
 

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Markdown from "react-markdown";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
 import { Avatar, characterName } from "./Face";
@@ -7,6 +7,10 @@ import { isNotice, type ChatEntry, type Turn } from "../store";
 import { ChatComposer } from "./ChatComposer";
 import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon } from "./Icons";
 import { RoomScene } from "./RoomScene";
+import { fileLinkTarget, filesMentioned } from "../../shared/tools";
+import { api } from "../api";
+import { useOpenFile } from "../fileLinks";
+import { FileIcon } from "./Icons";
 
 const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
   stopped: "Stopped early",
@@ -31,17 +35,32 @@ function timeLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/** Keeps file: links (to workspace files) that the default rules would drop. */
+const keepFileLinks = (url: string) => (url.startsWith("file:") ? url : defaultUrlTransform(url));
+
 export const BotText = memo(function BotText({ text }: { text: string }) {
+  const openFile = useOpenFile();
   return (
     <div className="markdown">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={keepFileLinks}
         components={{
-          a: ({ children, href }) => (
-            <a href={href} target="_blank" rel="noreferrer noopener">
-              {children}
-            </a>
-          ),
+          a: ({ children, href }) => {
+            const path = fileLinkTarget(href);
+            if (path) {
+              return (
+                <button type="button" className="file-link" onClick={() => openFile?.(path)} title={`Open ${path}`}>
+                  {children}
+                </button>
+              );
+            }
+            return (
+              <a href={href} target="_blank" rel="noreferrer noopener">
+                {children}
+              </a>
+            );
+          },
         }}
       >
         {text}
@@ -50,6 +69,30 @@ export const BotText = memo(function BotText({ text }: { text: string }) {
   );
 });
 
+/** Cards for the workspace files a reply wrote or mentions; each opens its file. */
+function FileCards({ paths }: { paths: string[] }) {
+  const openFile = useOpenFile();
+  if (paths.length === 0 || !openFile) return null;
+  return (
+    <div className="file-cards">
+      {paths.map((path) => {
+        const cut = path.lastIndexOf("/");
+        return (
+          <button key={path} type="button" className="file-card" onClick={() => openFile(path)}>
+            <span className="files-icon">
+              <FileIcon size={18} />
+            </span>
+            <span className="file-card-text">
+              <strong>{path.slice(cut + 1)}</strong>
+              <span>{cut >= 0 ? `${path.slice(0, cut + 1)} · ` : ""}Open in Files</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A reply, finished or still being written. In a room it carries the author's name. */
 function BotRow({
   author,
@@ -57,7 +100,10 @@ function BotRow({
   text,
   message,
   activity,
+  files = [],
 }: {
+  /** Workspace paths, to show a card for each file the reply mentions. */
+  files?: string[];
   author: Bot | null;
   showName: boolean;
   /** What the author is doing with a tool, shown while they work. */
@@ -74,7 +120,7 @@ function BotRow({
         <i />
         <i />
       </span>
-      {activity ? `${author?.name ?? "A teammate"}: ${activity}…` : `${author?.name ?? "A teammate"} is typing`}
+      {author?.name ?? "A teammate"} is {activity ?? "working"}…
     </div>
   );
   // Nothing written yet: a typing indicator rather than an empty bubble.
@@ -88,6 +134,7 @@ function BotRow({
         <div className="msg-bubble">
           <BotText text={text} />
         </div>
+        {message && <FileCards paths={filesMentioned(text, files)} />}
         {message && (
           <div className="msg-meta">
             {timeLabel(message.createdAt)}
@@ -134,6 +181,7 @@ export function ChatPane({
   onOpenSettings: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState<string[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -158,6 +206,20 @@ export function ChatPane({
     brain = provider ? `Thinks with ${provider.name} · ${model}` : "Demo mode";
   }
 
+  // The workspace's paths, so replies that mention a file get a card for it. Teammates
+  // write files as they reply, so look again whenever a message lands.
+  const messageCount = entries?.length ?? 0;
+  useEffect(() => {
+    let live = true;
+    api
+      .files()
+      .then((list) => live && setFiles(list.map((f) => f.path)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [chatId, messageCount]);
+
   // Start each chat with an empty draft, at the bottom of the history.
   useEffect(() => {
     setDraft("");
@@ -173,7 +235,7 @@ export function ChatPane({
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed) return;
     setDraft("");
     stickToBottom.current = true;
     const reached = await onSend(trimmed);
@@ -195,7 +257,13 @@ export function ChatPane({
 
   const hasMessages = entries?.some((entry) => !isNotice(entry)) ?? false;
   const empty = entries !== undefined && entries.length === 0 && !busy;
-  const placeholder = isRoom ? "Message the room, or @name" : `Message ${title}`;
+  const placeholder = busy
+    ? isRoom
+      ? "Steer the room while they work"
+      : `Steer ${title} while they work`
+    : isRoom
+      ? "Message the room, or @name"
+      : `Message ${title}`;
 
   return (
     <section className={`chat${docked ? " is-docked" : ""}${isRoom ? " is-room" : ""}`} aria-label={`Chat: ${title}`}>
@@ -290,7 +358,7 @@ export function ChatPane({
             );
           }
           const author = bots.find((bot) => bot.id === entry.authorId) ?? null;
-          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} />;
+          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
         })}
 
         {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}

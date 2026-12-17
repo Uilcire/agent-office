@@ -517,9 +517,10 @@ code {
   color: #7a5300;
 }
 
+/* A new reply stands out: solid accent with white text. */
 .pill.is-new {
-  background: var(--accent-soft);
-  color: var(--accent-dark);
+  background: var(--accent);
+  color: #fff;
 }
 
 .team-last {
@@ -2896,4 +2897,82 @@ button.seat:hover {
   .file-doc {
     padding: 18px 18px 40px;
   }
+}
+
+/* The stop button beside the composer while teammates work: a solid square, so talking and typing stay free to steer. */
+.stop-btn {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.stop-btn span {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.stop-btn:hover {
+  background: #000;
+}
+
+/* Files a reply mentions: an inline link, and a card under the bubble that opens the file. */
+.file-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.file-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.file-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 340px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+}
+
+.file-card:hover {
+  border-color: var(--accent);
+}
+
+.file-card-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-card-text strong {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-card-text span {
+  color: var(--muted);
+  font-size: 13px;
 }

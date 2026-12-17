@@ -12,6 +12,7 @@ import { RoomForm } from "./components/RoomForm";
 import { SettingsView } from "./components/SettingsView";
 import { useHr } from "./hr";
 import { useOffice } from "./store";
+import { OpenFileContext } from "./fileLinks";
 
 type View = "office" | "chats" | "files" | "settings";
 interface Route {
@@ -127,6 +128,7 @@ export function App() {
   const closeDialog = () => setDialog(null);
   /** Hiring starts with a chat with HR, who writes up a candidate for the user to confirm. */
   const talkToHr = () => navigate(chatView, HR_CHAT_ID);
+  const openFile = (path: string) => navigate("files", path);
   const selectedId = openId ?? (hrOpen ? HR_CHAT_ID : null);
 
   /** Hire the candidate HR wrote up. They start with the same provider and model as HR. */
@@ -222,6 +224,7 @@ export function App() {
   );
 
   return (
+    <OpenFileContext.Provider value={openFile}>
     <div className={`app${open || hrOpen ? " has-chat" : ""}`}>
       {nav("rail")}
 
@@ -379,5 +382,6 @@ export function App() {
         />
       )}
     </div>
+    </OpenFileContext.Provider>
   );
 }

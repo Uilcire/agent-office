@@ -157,7 +157,7 @@ export function ChatList({
             <strong>{HR_BOT.name}</strong>
             <span className="chatlist-tag">HR</span>
           </span>
-          <span className="chatlist-preview">{hrBusy ? <em>typing…</em> : "Tell me who you need, and I'll find them"}</span>
+          <span className="chatlist-preview">{hrBusy ? <em>working…</em> : "Tell me who you need, and I'll find them"}</span>
         </span>
       </button>
       )}
@@ -208,7 +208,10 @@ export function ChatList({
                     </span>
                     <span className="chatlist-preview">
                       {turn ? (
-                        <em>{row.isRoom && turn.authorId ? `${nameOf(turn.authorId)} is typing…` : "typing…"}</em>
+                        <em>
+                          {row.isRoom && turn.authorId ? `${nameOf(turn.authorId)} is ` : ""}
+                          {turn.activity ?? "working"}…
+                        </em>
                       ) : (
                         previewText(row)
                       )}

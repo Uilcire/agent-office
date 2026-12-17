@@ -113,7 +113,10 @@ export const AGENT_TOOLS: ToolSpec[] = [
 ];
 
 /** Added to a teammate's instructions when tools are on. */
-export const TOOLS_PROMPT = `You have tools. Use web_search and read_web_page when an answer depends on current or specific facts, and say where a fact came from with its link. The office has a shared workspace of Markdown files: use list_files, read_file and write_file to keep notes, plans and drafts there when the user asks for a document or when work should outlast the chat. When you write a file, tell the user its path. Keep using a tool only as long as it helps; then answer.`;
+export const TOOLS_PROMPT = `You have tools. Use web_search and read_web_page when an answer depends on current or specific facts, and say where a fact came from with its link. The office has a shared workspace of Markdown files: use list_files, read_file and write_file to keep notes, plans and drafts there when the user asks for a document or when work should outlast the chat. When you mention a workspace file, link it like [plan.md](file:notes/plan.md) so the user can tap it to open the file; don't write a bare path. Keep using a tool only as long as it helps; then answer.`;
+
+/** Added to a teammate's instructions when the user reads on a phone. */
+export const PHONE_PROMPT = `The user is reading this on a phone. Keep the layout narrow: no tables with more than two columns (use a short list per item instead), short paragraphs, and short lines in code blocks.`;
 
 /** Thrown for unusable tool input; its message goes back to the model. */
 export class ToolInputError extends Error {}
@@ -137,31 +140,40 @@ export function normalizeFilePath(raw: unknown): string {
   return path;
 }
 
-/** A short line for the chat while a tool runs, such as "Searching the web for …". */
+/**
+ * What a teammate is doing while a tool runs, as a phrase that follows
+ * "Rex is …", such as "researching “Q3 pricing”" or "drafting notes/plan.md".
+ */
 export function toolActivity(name: string, input: unknown): string {
   const args = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
-  const quoted = (value: unknown) => (typeof value === "string" ? ` ${clip(value, 60)}` : "");
+  const path = typeof args.path === "string" ? ` ${clip(args.path, 60)}` : "";
   switch (name) {
     case "web_search":
-      return typeof args.query === "string" ? `Searching the web for “${clip(args.query, 60)}”` : "Searching the web";
+      return typeof args.query === "string" ? `researching “${clip(args.query, 60)}”` : "researching";
     case "read_web_page": {
       let host = "";
       try {
-        host = typeof args.url === "string" ? new URL(args.url).host : "";
+        host = typeof args.url === "string" ? new URL(args.url).host.replace(/^www\./, "") : "";
       } catch {
         // Not a URL; the tool will say so.
       }
-      return `Reading ${host || "a web page"}`;
+      return `reading ${host || "a web page"}`;
     }
     case "list_files":
-      return "Looking through the files";
+      return "looking through the files";
     case "read_file":
-      return `Reading${quoted(args.path) || " a file"}`;
+      return `reading${path || " a file"}`;
     case "write_file":
-      return `Writing${quoted(args.path) || " a file"}`;
+      return `drafting${path || " a doc"}`;
     default:
-      return "Working";
+      return "working";
   }
+}
+
+/** One word for a status pill: "Researching…", "Drafting…", or "Working…" when no tool is running. */
+export function activityWord(activity: string | undefined): string {
+  const word = (activity ?? "").split(" ")[0] || "working";
+  return `${word[0].toUpperCase()}${word.slice(1)}…`;
 }
 
 export interface ToolOutcome {
@@ -378,6 +390,43 @@ export function textJoiner(onText: (delta: string) => void) {
       onText(delta);
     },
   };
+}
+
+// ---------- files in chat messages ----------
+
+/** The workspace path a link points at, for links written like [plan.md](file:notes/plan.md); null for other links. */
+export function fileLinkTarget(href: string | undefined): string | null {
+  if (!href || !href.startsWith("file:")) return null;
+  let path = href.slice(5).replace(/^\/+/, "");
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Keep it as written.
+  }
+  try {
+    return normalizeFilePath(path);
+  } catch {
+    return null;
+  }
+}
+
+/** Workspace files a message refers to, by a file: link or by naming an existing file's path, in order of first mention. */
+export function filesMentioned(text: string, known: readonly string[]): string[] {
+  const found = new Map<string, number>();
+  for (const match of text.matchAll(/\]\((file:[^)]+)\)/g)) {
+    const path = fileLinkTarget(match[1]);
+    if (path && !found.has(path)) found.set(path, match.index ?? 0);
+  }
+  for (const path of known) {
+    const at = text.indexOf(path);
+    if (at !== -1 && !found.has(path)) found.set(path, at);
+  }
+  return [...found.entries()].sort((a, b) => a[1] - b[1]).map(([path]) => path);
+}
+
+/** How messages the user sent mid-task are put in front of the model at its next step. */
+export function steerNote(messages: string[]): string {
+  return `The user sent ${messages.length === 1 ? "this message" : "these messages"} while you were working. Take ${messages.length === 1 ? "it" : "them"} into account from here on, and adjust what you are doing if needed:\n\n${messages.join("\n\n")}`;
 }
 
 // ---------- OpenAI-style tool calls ----------

@@ -41,6 +41,7 @@ import * as db from './db';
 import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from './hr';
 import { uuid } from './id';
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
+import { PHONE_PROMPT } from '../../../shared/tools';
 
 /** A failure with a message to show the user. */
 export class ApiError extends Error {}
@@ -214,6 +215,20 @@ export const api = {
  * message cannot be sent at all. Aborting `signal` stops the current reply,
  * keeps its text so far, and skips the teammates who had not spoken yet.
  */
+/** Save a message sent while teammates are still working in this chat; the running reply reads it at its next step. */
+export async function steer(chatId: string, content: string): Promise<Message> {
+  const checked = text(content, 'Message', LIMITS.message);
+  return guard(async () => {
+    const office = await db.loadOffice();
+    if (!office.bots.some((bot) => bot.id === chatId) && !office.rooms.some((room) => room.id === chatId)) {
+      throw new ApiError('That chat no longer exists.');
+    }
+    const message: Message = { id: uuid(), chatId, sender: 'user', authorId: null, content: checked, note: null, createdAt: Date.now() };
+    await db.insertMessage(message);
+    return message;
+  });
+}
+
 export async function sendMessage(
   chatId: string,
   content: string | null,
@@ -255,13 +270,36 @@ export async function sendMessage(
   try {
     onEvent({ type: 'start', userMessage });
 
+    // Messages the user sends while the teammates work (steering) are saved
+    // by steer(). Each is picked up once: between a teammate's tool steps, or
+    // before the next speaker is chosen.
+    const seen = new Set(history.map((m) => m.id));
+    const takeSteering = async (): Promise<Message[]> => {
+      const fresh = (await db.listMessages(chatId)).filter((m) => m.sender === 'user' && !seen.has(m.id));
+      for (const m of fresh) {
+        seen.add(m.id);
+        history.push(m);
+      }
+      return fresh;
+    };
+
     // In a one-to-one chat the bot answers once. In a room the floor decides
     // who speaks, one after another, until nobody has more to add.
-    const floor = room
+    let floor = room
       ? new Floor(members, checked, await floorAsker(members, history, botsById, officeName, continuing, signal))
       : null;
     let dmPending = dmBot;
     const nextSpeaker = async (): Promise<Bot | null> => {
+      // A message that arrived after the last speaker finished gets its own answer.
+      const late = await takeSteering();
+      if (late.length > 0) {
+        if (room) {
+          const latest = late[late.length - 1].content;
+          floor = new Floor(members, latest, await floorAsker(members, history, botsById, officeName, false, signal));
+        } else {
+          dmPending = dmBot;
+        }
+      }
       if (!floor) {
         const bot = dmPending;
         dmPending = null;
@@ -285,12 +323,14 @@ export async function sendMessage(
               provider,
               model: bot.model,
               effort: bot.effort,
-              system: room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName),
+              // Everything here is read on a phone.
+              system: `${room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName)}\n\n${PHONE_PROMPT}`,
               turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
               signal,
               onText,
               tools: { files: db.fileStore, authorId: bot.id, fetch: (url, init) => fetch(url, init), signal },
               onActivity: (label) => onEvent({ type: 'activity', label }),
+              steer: async () => (await takeSteering()).map((m) => m.content),
             })
           : await streamDemoReply({ line: demoLine(bot, room !== null), signal, onText });
       } catch (err) {

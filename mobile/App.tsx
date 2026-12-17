@@ -23,6 +23,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useOffice } from './src/store';
 import { Button, confirm } from './src/ui/controls';
 import { ChatIcon, FileIcon, GearIcon, OfficeIcon, PencilIcon } from './src/ui/Icons';
+import { OpenFileContext } from './src/ui/Markdown';
 import { colors, fonts, LINE, ui } from './src/ui/theme';
 
 type Tab = 'office' | 'chats' | 'files' | 'settings';
@@ -43,6 +44,8 @@ function Main() {
   const insets = useSafeAreaInsets();
   const { openFeedback, setScreen } = useFeedback();
   const [tab, setTab] = useState<Tab>('office');
+  /** A file to open in the Files tab, asked for by a link or card in a chat. */
+  const [fileRequest, setFileRequest] = useState<{ path: string; at: number } | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -147,8 +150,15 @@ function Main() {
     setChatId(bot.id);
   };
   const newRoom = () => setDialog({ kind: 'new-room' });
+  const openFile = (path: string) => {
+    setChatId(null);
+    setHrOpen(false);
+    setTab('files');
+    setFileRequest({ path, at: Date.now() });
+  };
 
   return (
+    <OpenFileContext.Provider value={openFile}>
     <View style={ui.screen}>
       <StatusBar style="dark" />
       {/* The open chat covers the tabs, which stay underneath so they show as it slides away. */}
@@ -213,7 +223,7 @@ function Main() {
                 hrBusy={hr.reply !== undefined}
               />
             )}
-            {tab === 'files' && <FilesScreen bots={bots} />}
+            {tab === 'files' && <FilesScreen bots={bots} request={fileRequest} />}
             {tab === 'settings' && (
               <SettingsScreen
                 settings={office.settings}
@@ -301,6 +311,7 @@ function Main() {
         />
       )}
     </View>
+    </OpenFileContext.Provider>
   );
 }
 
@@ -337,8 +348,9 @@ const styles = StyleSheet.create({
     right: 10,
     width: 11,
     height: 11,
-    borderWidth: 3,
-    borderColor: colors.border,
-    backgroundColor: colors.coral,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.card,
+    backgroundColor: colors.accent,
   },
 });

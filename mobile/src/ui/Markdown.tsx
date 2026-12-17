@@ -1,17 +1,24 @@
 // A small Markdown renderer for chat replies: headings, lists, quotes, code
 // blocks, and inline bold, italic, code and links. It is deliberately simple
-// (no tables or nested lists) so it needs no extra library in Expo Go.
+// (no nested lists) so it needs no extra library in Expo Go. Tables of up to
+// two columns are drawn as tables; wider ones become one card per row, which
+// reads better on a phone. Links like [plan.md](file:notes/plan.md) open the
+// workspace file through OpenFileContext.
 
-import { memo, type ReactNode } from 'react';
+import { createContext, memo, useContext, type ReactNode } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { fileLinkTarget } from '../../../shared/tools';
 import { colors, fonts } from './theme';
+
+/** Opens a workspace file in the Files tab; provided by App. */
+export const OpenFileContext = createContext<((path: string) => void) | null>(null);
 
 const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
-const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+?\*\*)|(__[^_\n]+?__)|(\*[^*\s][^*\n]*?\*)|(\b_[^_\n]+?_\b)|(\[[^\]\n]+\]\((?:https?:\/\/|mailto:)[^)\s]+\))/g;
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+?\*\*)|(__[^_\n]+?__)|(\*[^*\s][^*\n]*?\*)|(\b_[^_\n]+?_\b)|(\[[^\]\n]+\]\((?:(?:https?:\/\/|mailto:)[^)\s]+|file:[^)\n]+)\))/g;
 
-function inline(text: string, keyBase: string): ReactNode[] {
+function inline(text: string, keyBase: string, openFile: ((path: string) => void) | null = null): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let index = 0;
@@ -29,20 +36,25 @@ function inline(text: string, keyBase: string): ReactNode[] {
     } else if (match[2] || match[3]) {
       out.push(
         <Text key={key} style={styles.bold}>
-          {inline(token.slice(2, -2), key)}
+          {inline(token.slice(2, -2), key, openFile)}
         </Text>,
       );
     } else if (match[4] || match[5]) {
       out.push(
         <Text key={key} style={styles.italic}>
-          {inline(token.slice(1, -1), key)}
+          {inline(token.slice(1, -1), key, openFile)}
         </Text>,
       );
     } else {
       const split = token.indexOf('](');
       const url = token.slice(split + 2, -1);
+      const file = fileLinkTarget(url);
+      const open = () => {
+        if (file) openFile?.(file);
+        else void Linking.openURL(url).catch(() => {});
+      };
       out.push(
-        <Text key={key} style={styles.link} onPress={() => void Linking.openURL(url).catch(() => {})}>
+        <Text key={key} style={styles.link} onPress={open}>
           {token.slice(1, split)}
         </Text>,
       );
@@ -133,6 +145,8 @@ function parse(source: string): Block[] {
 }
 
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const openFile = useContext(OpenFileContext);
+  const line = (t: string, key: string) => inline(t, key, openFile);
   return (
     <View style={styles.root}>
       {parse(text).map((block, index) => {
@@ -141,7 +155,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
           case 'h':
             return (
               <Text key={key} selectable style={[styles.text, block.level === 1 ? styles.h1 : block.level === 2 ? styles.h2 : styles.h3]}>
-                {inline(block.text, key)}
+                {line(block.text, key)}
               </Text>
             );
           case 'li':
@@ -149,7 +163,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
               <View key={key} style={styles.li}>
                 <Text style={[styles.text, styles.marker]}>{block.marker}</Text>
                 <Text selectable style={[styles.text, { flex: 1 }]}>
-                  {inline(block.text, key)}
+                  {line(block.text, key)}
                 </Text>
               </View>
             );
@@ -157,11 +171,35 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
             return (
               <View key={key} style={styles.quote}>
                 <Text selectable style={styles.text}>
-                  {inline(block.text, key)}
+                  {line(block.text, key)}
                 </Text>
               </View>
             );
-          case 'table':
+          case 'table': {
+            const [head, ...rows] = block.rows;
+            if (head && head.length > 2 && rows.length > 0) {
+              // Wide tables don't fit a phone: one card per row, each cell labelled with its column.
+              return (
+                <View key={key} style={styles.cards}>
+                  {rows.map((row, r) => (
+                    <View key={r} style={styles.card}>
+                      {row.map((cell, c) =>
+                        c === 0 ? (
+                          <Text key={c} selectable style={[styles.text, styles.cardTitle]}>
+                            {line(cell, `${key}-${r}-${c}`)}
+                          </Text>
+                        ) : (
+                          <Text key={c} selectable style={[styles.text, styles.cardLine]}>
+                            <Text style={styles.cardLabel}>{head[c] ?? ''}: </Text>
+                            {line(cell, `${key}-${r}-${c}`)}
+                          </Text>
+                        ),
+                      )}
+                    </View>
+                  ))}
+                </View>
+              );
+            }
             return (
               <ScrollView key={key} horizontal style={{ flexGrow: 0 }}>
                 <View style={styles.table}>
@@ -169,7 +207,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
                     <View key={r} style={[styles.tr, r === 0 && styles.th]}>
                       {row.map((cell, c) => (
                         <Text key={c} selectable style={[styles.text, styles.td, r === 0 && styles.thText]}>
-                          {inline(cell, `${key}-${r}-${c}`)}
+                          {line(cell, `${key}-${r}-${c}`)}
                         </Text>
                       ))}
                     </View>
@@ -177,6 +215,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
                 </View>
               </ScrollView>
             );
+          }
           case 'code':
             return (
               <ScrollView key={key} horizontal style={styles.codeBlock} contentContainerStyle={{ padding: 10 }}>
@@ -190,7 +229,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
           default:
             return (
               <Text key={key} selectable style={styles.text}>
-                {inline(block.text, key)}
+                {line(block.text, key)}
               </Text>
             );
         }
@@ -210,6 +249,11 @@ const styles = StyleSheet.create({
   th: { borderTopWidth: 0, backgroundColor: colors.sand },
   td: { minWidth: 90, maxWidth: 220, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15 },
   thText: { fontFamily: fonts.label },
+  cards: { gap: 8 },
+  card: { gap: 3, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.card },
+  cardTitle: { fontFamily: fonts.label },
+  cardLine: { fontSize: 15, lineHeight: 21 },
+  cardLabel: { fontFamily: fonts.label, color: colors.muted },
   bold: { fontWeight: '800' },
   italic: { fontStyle: 'italic' },
   code: { fontFamily: MONO, fontSize: 14, backgroundColor: colors.sand },
