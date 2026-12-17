@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Bot, MessagePreview, Room } from "../../shared/types";
 import { Avatar } from "./Face";
 import { HR_BOT } from "../hr";
@@ -21,6 +22,10 @@ interface Row {
   /** The faces on the row: one for a teammate, up to two for a room. */
   faces: Bot[];
   isRoom: boolean;
+  /** A teammate's job, shown as a tag next to their name. */
+  role: string | null;
+  /** Lower-case text the search box matches: name, job, members. */
+  haystack: string;
   lastMessage: MessagePreview | null;
   sortAt: number;
 }
@@ -59,6 +64,8 @@ export function ChatList({
         fallback: members.length === 0 ? "Empty room" : members.map((bot) => bot.name).join(", "),
         faces: members.slice(0, 2),
         isRoom: true,
+        role: null,
+        haystack: [room.name, ...members.map((bot) => `${bot.name} ${bot.role}`)].join(" ").toLowerCase(),
         lastMessage: room.lastMessage,
         sortAt: room.lastMessage?.createdAt ?? room.createdAt,
       };
@@ -66,13 +73,25 @@ export function ChatList({
     ...bots.map((bot) => ({
       id: bot.id,
       name: bot.name,
-      fallback: bot.role,
+      fallback: "No messages yet",
       faces: [bot],
       isRoom: false,
+      role: bot.role,
+      haystack: `${bot.name} ${bot.role}`.toLowerCase(),
       lastMessage: bot.lastMessage,
       sortAt: bot.lastMessage?.createdAt ?? bot.createdAt,
     })),
   ].sort((a, b) => b.sortAt - a.sortAt);
+
+  const [filter, setFilter] = useState<"all" | "people" | "rooms">("all");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const matches = (row: Row) =>
+    (filter === "all" || (filter === "rooms") === row.isRoom) &&
+    (q === "" || row.haystack.includes(q) || (row.lastMessage?.content.toLowerCase().includes(q) ?? false));
+  const shown = rows.filter(matches);
+  const showHr = filter !== "rooms" && (q === "" || `${HR_BOT.name} hr hiring hire`.toLowerCase().includes(q));
+  const counts = { all: rows.length, people: rows.filter((r) => !r.isRoom).length, rooms: rows.filter((r) => r.isRoom).length };
 
   const previewText = (row: Row): string => {
     const last = row.lastMessage;
@@ -95,6 +114,38 @@ export function ChatList({
         </button>
       </header>
 
+      <div className="chatlist-tools">
+        <label className="chatlist-search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search names, jobs, messages"
+            aria-label="Search chats"
+          />
+        </label>
+        <div className="chatlist-filter" role="tablist" aria-label="Show">
+          {(["all", "people", "rooms"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={filter === key}
+              className={filter === key ? "is-on" : undefined}
+              onClick={() => setFilter(key)}
+            >
+              {key === "all" ? "All" : key === "people" ? "People" : "Rooms"}
+              <span>{counts[key]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {showHr && (
       <button
         type="button"
         className={`chatlist-row chatlist-hr${selectedId === HR_BOT.id ? " is-selected" : ""}`}
@@ -109,6 +160,7 @@ export function ChatList({
           <span className="chatlist-preview">{hrBusy ? <em>typing…</em> : "Tell me who you need, and I'll find them"}</span>
         </span>
       </button>
+      )}
 
       {rows.length === 0 ? (
         <div className="chatlist-empty">
@@ -117,9 +169,18 @@ export function ChatList({
             Ask {HR_BOT.name} to hire your first
           </button>
         </div>
+      ) : shown.length === 0 ? (
+        <div className="chatlist-empty">
+          <p>{q ? `Nothing matches "${query.trim()}".` : filter === "rooms" ? "No meeting rooms yet." : "No teammates yet."}</p>
+          {filter === "rooms" && !q && bots.length > 0 && (
+            <button type="button" className="btn" onClick={onNewRoom}>
+              New room
+            </button>
+          )}
+        </div>
       ) : (
         <ul>
-          {rows.map((row) => {
+          {shown.map((row) => {
             const turn = streaming[row.id];
             return (
               <li key={row.id}>
@@ -138,7 +199,11 @@ export function ChatList({
                   <span className="chatlist-text">
                     <span className="chatlist-top">
                       <strong>{row.name}</strong>
-                      {row.isRoom && <span className="chatlist-tag">Room</span>}
+                      {row.isRoom ? (
+                        <span className="chatlist-tag">Room</span>
+                      ) : (
+                        row.role && <span className="chatlist-tag is-role">{row.role}</span>
+                      )}
                       {row.lastMessage && <time>{shortTime(row.lastMessage.createdAt)}</time>}
                     </span>
                     <span className="chatlist-preview">
