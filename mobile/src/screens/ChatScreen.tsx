@@ -195,7 +195,7 @@ export function ChatScreen({
   onOpenSettings: () => void;
 }) {
   const isRoom = chat.kind === 'room';
-  useFeedbackScreen(isRoom ? 'Room chat' : 'Teammate chat');
+  useFeedbackScreen(isRoom ? 'Task force chat' : 'Teammate chat');
   const { openFeedback } = useFeedback();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -346,10 +346,10 @@ export function ChatScreen({
   const empty = entries !== undefined && entries.length === 0 && !busy;
   const placeholder = busy
     ? isRoom
-      ? 'Steer the room while they work'
+      ? 'Steer the task force while they work'
       : `Steer ${title} while they work`
     : isRoom
-      ? 'Message the room, or @name'
+      ? 'Message the task force, or @name'
       : `Message ${title}`;
   return (
     <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
@@ -388,12 +388,12 @@ export function ChatScreen({
           style={styles.stageBar}
           onPress={toggleScene}
           accessibilityRole="button"
-          accessibilityLabel={sceneShown ? 'Hide the room picture' : 'Show the room picture'}
+          accessibilityLabel={sceneShown ? 'Hide the task force picture' : 'Show the task force picture'}
         >
           <View style={{ transform: [{ rotate: sceneShown ? '-90deg' : '90deg' }] }}>
             <ChevronRight size={14} color={colors.muted} />
           </View>
-          <Text style={styles.stageBarText}>{sceneShown ? 'Hide the room' : 'Show the room'}</Text>
+          <Text style={styles.stageBarText}>{sceneShown ? 'Hide the team' : 'Show the team'}</Text>
         </Pressable>
       )}
 
@@ -431,7 +431,7 @@ export function ChatScreen({
         {empty && (
           <View style={styles.empty}>
             {!isRoom && <Avatar config={chat.bot.avatar} size={88} />}
-            <Text style={ui.h2}>{isRoom ? 'The room is ready' : `Say hi to ${title}`}</Text>
+            <Text style={ui.h2}>{isRoom ? 'The task force is ready' : `Say hi to ${title}`}</Text>
             <Text style={[ui.muted, { textAlign: 'center' }]}>
               {isRoom
                 ? 'Whoever is most relevant answers first, and the others join in only if they have something to add. Write @name, or tap someone at the table, to ask someone directly.'

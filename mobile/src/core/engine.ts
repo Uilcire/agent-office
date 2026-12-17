@@ -83,11 +83,11 @@ async function checkBotInput(b: BotInput): Promise<BotInput> {
 }
 
 async function checkRoomInput(b: RoomInput): Promise<RoomInput> {
-  const name = text(b.name, 'Room name', LIMITS.roomName);
+  const name = text(b.name, 'Task force name', LIMITS.roomName);
   const { bots } = await db.loadOffice();
   const memberIds = [...new Set(b.memberIds)].filter((id) => bots.some((bot) => bot.id === id));
-  if (memberIds.length === 0) throw new ApiError('Pick at least one teammate for the room.');
-  if (memberIds.length > LIMITS.roomMembers) throw new ApiError(`A room seats at most ${LIMITS.roomMembers} teammates.`);
+  if (memberIds.length === 0) throw new ApiError('Pick at least one teammate for the task force.');
+  if (memberIds.length > LIMITS.roomMembers) throw new ApiError(`A task force has at most ${LIMITS.roomMembers} teammates.`);
   return { name, memberIds };
 }
 
@@ -194,11 +194,11 @@ export const api = {
 
   updateRoom: (id: string, input: RoomInput) =>
     guard<Room>(async () => {
-      if (!(await db.getRoom(id))) throw new ApiError('That room no longer exists.');
+      if (!(await db.getRoom(id))) throw new ApiError('That task force no longer exists.');
       const checked = await checkRoomInput(input);
       await db.updateRoom(id, checked.name, checked.memberIds);
       const saved = await db.getRoom(id);
-      if (!saved) throw new ApiError('That room no longer exists.');
+      if (!saved) throw new ApiError('That task force no longer exists.');
       return saved;
     }),
 
@@ -251,9 +251,9 @@ export async function sendMessage(
       ? foundRoom.memberIds.map((id) => byId.get(id)).filter((bot): bot is Bot => bot !== undefined)
       : [];
     if (dmBot) {
-      if (continuing) throw new ApiError('Only a room can keep a discussion going.');
+      if (continuing) throw new ApiError('Only a task force can keep a discussion going.');
     } else {
-      if (seated.length === 0) throw new ApiError('This room has no teammates in it. Add some first.');
+      if (seated.length === 0) throw new ApiError('This task force has no teammates on it. Add some first.');
       if (continuing && earlier.length === 0) throw new ApiError('There is nothing to discuss yet. Send a message first.');
     }
     return { history: earlier, dmBot, room: foundRoom, members: seated, botsById: byId, officeName: settings.officeName };

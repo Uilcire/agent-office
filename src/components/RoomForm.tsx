@@ -4,7 +4,7 @@ import { ApiError } from "../api";
 import { Avatar } from "./Face";
 import { Modal } from "./Modal";
 
-const NAME_IDEAS = ["War Room", "Brainstorm", "Stand-up", "Think Tank", "Writers' Room", "Lab"];
+const NAME_IDEAS = ["Q3 launch", "Website refresh", "Pricing", "Hiring", "Research sprint", "Fundraise"];
 
 /** The "new room" form, also used to rename a room or change who is in it. */
 export function RoomForm({
@@ -52,13 +52,13 @@ export function RoomForm({
 
   return (
     <Modal
-      title={room ? `Edit ${room.name}` : "New meeting room"}
+      title={room ? `Edit ${room.name}` : "New task force"}
       onClose={onClose}
       footer={
         <>
           {room && onDelete && (
             <button type="button" className="btn btn-danger-quiet" onClick={onDelete}>
-              Delete room
+              Delete task force
             </button>
           )}
           <span className="spacer" />
@@ -66,18 +66,18 @@ export function RoomForm({
             Cancel
           </button>
           <button type="submit" form={formId} className="btn btn-primary" disabled={!ready || saving}>
-            {saving ? "Saving…" : room ? "Save" : "Open room"}
+            {saving ? "Saving…" : room ? "Save" : "Start task force"}
           </button>
         </>
       }
     >
       <form id={formId} className="bot-form" onSubmit={submit}>
         <label className="field">
-          <span className="field-label">Room name</span>
+          <span className="field-label">What is it for?</span>
           <input
             value={name}
             maxLength={LIMITS.roomName}
-            placeholder="e.g. War Room"
+            placeholder="e.g. Q3 launch"
             onChange={(event) => setName(event.target.value)}
             autoComplete="off"
           />
@@ -94,7 +94,7 @@ export function RoomForm({
 
         <div className="field">
           <span className="field-label">
-            Who is in the room ({memberIds.length} of up to {LIMITS.roomMembers})
+            Who is on it ({memberIds.length} of up to {LIMITS.roomMembers})
           </span>
           <div className="member-grid">
             {bots.map((bot) => {

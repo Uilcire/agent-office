@@ -308,7 +308,7 @@ export function App() {
         {view === "chats" && !open && !hrOpen && (
           <div className="chat-placeholder">
             <ChatIcon size={40} />
-            <p>Pick a teammate or a room to start chatting.</p>
+            <p>Pick a teammate or a task force to start chatting.</p>
           </div>
         )}
       </main>
@@ -332,7 +332,7 @@ export function App() {
       {dialog?.kind === "delete-bot" && dialogBot && (
         <ConfirmDialog
           title={`Let ${dialogBot.name} go?`}
-          message={`${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every room. This cannot be undone.`}
+          message={`${dialogBot.name} and your one-to-one conversation with them will be deleted, and they will leave every task force. This cannot be undone.`}
           confirmLabel="Let go"
           onCancel={() => setDialog({ kind: "edit-bot", id: dialogBot.id })}
           onConfirm={() => {
@@ -355,8 +355,8 @@ export function App() {
       {dialog?.kind === "delete-room" && dialogRoom && (
         <ConfirmDialog
           title={`Delete ${dialogRoom.name}?`}
-          message="The room and every message in it will be deleted. The teammates stay in the office. This cannot be undone."
-          confirmLabel="Delete room"
+          message="The task force and every message in it will be deleted. The teammates stay in the office. This cannot be undone."
+          confirmLabel="Delete task force"
           onCancel={() => setDialog({ kind: "edit-room", id: dialogRoom.id })}
           onConfirm={() => {
             closeDialog();
@@ -370,7 +370,7 @@ export function App() {
           title="Clear this chat?"
           message={
             "memberIds" in clearTarget
-              ? `Every message in ${clearTarget.name} will be deleted. The room itself stays. This cannot be undone.`
+              ? `Every message in ${clearTarget.name} will be deleted. The task force itself stays. This cannot be undone.`
               : `Every message with ${clearTarget.name} will be deleted. ${clearTarget.name} stays in the office. This cannot be undone.`
           }
           confirmLabel="Clear chat"

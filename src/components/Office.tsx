@@ -103,7 +103,7 @@ export function OfficeView({
         <div className="office-actions">
           {bots.length > 0 && (
             <button type="button" className="btn" onClick={onNewRoom}>
-              New meeting room
+              New task force
             </button>
           )}
           <button type="button" className="btn btn-primary" onClick={onHire}>
@@ -137,7 +137,7 @@ export function OfficeView({
       {bots.length > 0 && (
         <section className="rooms" aria-labelledby="rooms-title">
           <h2 id="rooms-title" className="rooms-title">
-            Meeting rooms
+            Task forces
           </h2>
           <div className="rooms-row">
             {rooms.map((room) => {
@@ -153,7 +153,7 @@ export function OfficeView({
                   type="button"
                   className={`room-card${room.id === selectedId ? " is-selected" : ""}`}
                   onClick={() => onOpenChat(room.id)}
-                  aria-label={`Open the room ${room.name}${live ? ", in a meeting" : unread[room.id] ? ", new messages" : ""}`}
+                  aria-label={`Open the task force ${room.name}${live ? ", in a meeting" : unread[room.id] ? ", new messages" : ""}`}
                 >
                   <span className="face-row" aria-hidden="true">
                     {members.slice(0, 4).map((bot) => (
@@ -166,7 +166,7 @@ export function OfficeView({
                       {speaker
                         ? `${speaker.name} is talking`
                         : live
-                          ? "In a meeting…"
+                          ? "Working together…"
                           : last
                             ? last.content
                             : `${members.length} teammate${members.length === 1 ? "" : "s"}`}
@@ -178,7 +178,7 @@ export function OfficeView({
             })}
             <button type="button" className="room-card room-card-new" onClick={onNewRoom}>
               <PlusIcon size={18} />
-              New room
+              New task force
             </button>
           </div>
         </section>

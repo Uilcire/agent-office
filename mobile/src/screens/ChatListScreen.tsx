@@ -70,7 +70,7 @@ export function ChatListScreen({
       return {
         id: room.id,
         name: room.name,
-        fallback: members.length === 0 ? 'Empty room' : members.map((bot) => bot.name).join(', '),
+        fallback: members.length === 0 ? 'Nobody here yet' : members.map((bot) => bot.name).join(', '),
         faces: members.slice(0, 2),
         isRoom: true,
         role: null,
@@ -130,7 +130,7 @@ export function ChatListScreen({
     <View style={[ui.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={[ui.h1, { flex: 1 }]}>Chats</Text>
-        {bots.length > 0 && <Button small label="Room" icon={<TeamIcon size={16} />} onPress={onNewRoom} />}
+        {bots.length > 0 && <Button small label="Task force" icon={<TeamIcon size={16} />} onPress={onNewRoom} />}
         <Button small label="Hire" icon={<PlusIcon size={16} />} onPress={onHire} />
       </View>
 
@@ -156,7 +156,7 @@ export function ChatListScreen({
               style={[styles.filterBtn, filter === key && styles.filterOn]}
             >
               <Text style={[styles.filterText, filter === key && { color: colors.ink }]}>
-                {key === 'all' ? 'All' : key === 'people' ? 'People' : 'Rooms'}
+                {key === 'all' ? 'All' : key === 'people' ? 'People' : 'Task forces'}
                 <Text style={styles.filterCount}>  {counts[key]}</Text>
               </Text>
             </Pressable>
@@ -178,8 +178,8 @@ export function ChatListScreen({
               </View>
             ) : filter === 'rooms' && shown.length === 0 ? (
               <View style={styles.empty}>
-                <Text style={ui.muted}>No meeting rooms yet.</Text>
-                {bots.length > 0 && <Button label="New room" onPress={onNewRoom} />}
+                <Text style={ui.muted}>No task forces yet.</Text>
+                {bots.length > 0 && <Button label="New task force" onPress={onNewRoom} />}
               </View>
             ) : bots.length === 0 && filter !== 'rooms' ? (
               <View style={styles.empty}>
@@ -215,7 +215,7 @@ export function ChatListScreen({
                   <Text style={styles.name} numberOfLines={1}>
                     {row.name}
                   </Text>
-                  {row.isRoom && <Text style={styles.tag}>Room</Text>}
+                  {row.isRoom && <Text style={styles.tag}>Task force</Text>}
                   {row.isHr && <Text style={styles.tag}>HR</Text>}
                   {row.role ? (
                     <Text style={[styles.tag, styles.roleTag]} numberOfLines={1}>

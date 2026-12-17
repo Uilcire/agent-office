@@ -1,6 +1,6 @@
 # Agent Office
 
-A calm little office app: each card is an AI teammate with its own name, job, personality and look (one of 24 character avatars, from a mustached analyst to a wizard, a robot or an alligator, in their signature color). Click a card (or use the Chats tab) to talk to that teammate one-to-one, or open a meeting room, where several teammates answer in turn.
+A calm little office app: each card is an AI teammate with its own name, job, personality and look (one of 24 character avatars, from a mustached analyst to a wizard, a robot or an alligator, in their signature color). Click a card (or use the Chats tab) to talk to that teammate one-to-one, or open a task force, a small group chat about one project where several teammates answer in turn.
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
@@ -16,7 +16,7 @@ npm run dev
 
 Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open the `Network` address that the dev command prints (for example `http://192.168.x.x:5180`).
 
-A teammate with no provider answers with a canned demo line, so the office and the meeting rooms can be tried before adding a key.
+A teammate with no provider answers with a canned demo line, so the office and the task forces can be tried before adding a key.
 
 ## How hiring works
 

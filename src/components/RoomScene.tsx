@@ -18,9 +18,9 @@ export function RoomScene({
   /** Called when a member is clicked. Leave out to make the row a plain picture. */
   onPick?: (bot: Bot) => void;
 }) {
-  if (members.length === 0) return <p className="room-scene-empty">Nobody is in this room yet.</p>;
+  if (members.length === 0) return <p className="room-scene-empty">Nobody is on this task force yet.</p>;
   return (
-    <ul className="room-scene" aria-label="In this room">
+    <ul className="room-scene" aria-label="On this task force">
       {members.map((bot) => {
         const speaking = bot.id === speakingId;
         const inner = (
