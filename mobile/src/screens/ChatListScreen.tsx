@@ -1,7 +1,8 @@
 // The messenger-style list of conversations, rooms and teammates together,
 // most recent first. Ported from the web app's src/components/ChatList.tsx.
 
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Bot, MessagePreview, Room } from '../../../shared/types';
@@ -31,6 +32,10 @@ interface Row {
   isRoom: boolean;
   /** Harper from HR, who opens the hiring chat. */
   isHr?: boolean;
+  /** A teammate's job, shown as a tag next to their name. */
+  role: string | null;
+  /** Lower-case text the search box matches: name, job, members. */
+  haystack: string;
   lastMessage: MessagePreview | null;
   sortAt: number;
 }
@@ -68,6 +73,8 @@ export function ChatListScreen({
         fallback: members.length === 0 ? 'Empty room' : members.map((bot) => bot.name).join(', '),
         faces: members.slice(0, 2),
         isRoom: true,
+        role: null,
+        haystack: [room.name, ...members.map((bot) => `${bot.name} ${bot.role}`)].join(' ').toLowerCase(),
         lastMessage: room.lastMessage,
         sortAt: room.lastMessage?.createdAt ?? room.createdAt,
       };
@@ -75,15 +82,38 @@ export function ChatListScreen({
     ...bots.map((bot) => ({
       id: bot.id,
       name: bot.name,
-      fallback: bot.role,
+      fallback: 'No messages yet',
       faces: [bot],
       isRoom: false,
+      role: bot.role,
+      haystack: `${bot.name} ${bot.role}`.toLowerCase(),
       lastMessage: bot.lastMessage,
       sortAt: bot.lastMessage?.createdAt ?? bot.createdAt,
     })),
   ].sort((a, b) => b.sortAt - a.sortAt);
+  const counts = { all: rows.length, people: rows.filter((r) => !r.isRoom).length, rooms: rows.filter((r) => r.isRoom).length };
   // Harper from HR is always at the top.
-  rows.unshift({ id: HR_BOT.id, name: HR_BOT.name, fallback: 'HR · Hire a new teammate', faces: [HR_BOT], isRoom: false, isHr: true, lastMessage: null, sortAt: 0 });
+  rows.unshift({
+    id: HR_BOT.id,
+    name: HR_BOT.name,
+    fallback: 'Hire a new teammate',
+    faces: [HR_BOT],
+    isRoom: false,
+    isHr: true,
+    role: null,
+    haystack: `${HR_BOT.name} hr hiring hire`.toLowerCase(),
+    lastMessage: null,
+    sortAt: 0,
+  });
+
+  const [filter, setFilter] = useState<'all' | 'people' | 'rooms'>('all');
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (row) =>
+      (filter === 'all' || (filter === 'rooms') === row.isRoom) &&
+      (q === '' || row.haystack.includes(q) || (row.lastMessage?.content.toLowerCase().includes(q) ?? false)),
+  );
 
   const previewText = (row: Row): string => {
     if (row.isHr) return hrBusy ? 'typing…' : row.fallback;
@@ -104,13 +134,54 @@ export function ChatListScreen({
         <Button small label="Hire" icon={<PlusIcon size={16} />} onPress={onHire} />
       </View>
 
+      <View style={styles.tools}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search names, jobs, messages"
+          placeholderTextColor={colors.muted}
+          style={styles.search}
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+          accessibilityLabel="Search chats"
+        />
+        <View style={styles.filter} accessibilityRole="tablist">
+          {(['all', 'people', 'rooms'] as const).map((key) => (
+            <Pressable
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === key }}
+              onPress={() => setFilter(key)}
+              style={[styles.filterBtn, filter === key && styles.filterOn]}
+            >
+              <Text style={[styles.filterText, filter === key && { color: colors.ink }]}>
+                {key === 'all' ? 'All' : key === 'people' ? 'People' : 'Rooms'}
+                <Text style={styles.filterCount}>  {counts[key]}</Text>
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
       {(
         <FlatList
-          data={rows}
+          data={shown}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           keyExtractor={(row) => row.id}
           contentContainerStyle={{ paddingBottom: 24 }}
           ListFooterComponent={
-            bots.length === 0 ? (
+            q !== '' && shown.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={ui.muted}>Nothing matches "{query.trim()}".</Text>
+              </View>
+            ) : filter === 'rooms' && shown.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={ui.muted}>No meeting rooms yet.</Text>
+                {bots.length > 0 && <Button label="New room" onPress={onNewRoom} />}
+              </View>
+            ) : bots.length === 0 && filter !== 'rooms' ? (
               <View style={styles.empty}>
                 <Text style={ui.text}>No teammates yet.</Text>
                 <Button kind="primary" label={`Ask ${HR_BOT.name} to hire your first`} onPress={onHire} />
@@ -146,6 +217,11 @@ export function ChatListScreen({
                   </Text>
                   {row.isRoom && <Text style={styles.tag}>Room</Text>}
                   {row.isHr && <Text style={styles.tag}>HR</Text>}
+                  {row.role ? (
+                    <Text style={[styles.tag, styles.roleTag]} numberOfLines={1}>
+                      {row.role}
+                    </Text>
+                  ) : null}
                   <View style={{ flex: 1 }} />
                   {row.lastMessage && <Text style={styles.time}>{shortTime(row.lastMessage.createdAt)}</Text>}
                 </View>
@@ -169,9 +245,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 18,
     paddingTop: 12,
-    paddingBottom: 14,
-    borderBottomWidth: LINE,
-    borderBottomColor: colors.border,
+    paddingBottom: 0,
   },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   row: {
@@ -180,33 +254,51 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 12,
     paddingHorizontal: 18,
-    borderBottomWidth: 1.5,
-    borderBottomColor: colors.sand,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   faces: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   faceBack: { position: 'absolute', top: 0, right: 0 },
   faceFront: { position: 'absolute', bottom: 0, left: 0 },
   text: { flex: 1, gap: 3 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  name: { fontFamily: fonts.label, fontSize: 12, color: colors.ink, flexShrink: 1 },
+  name: { fontFamily: fonts.label, fontSize: 15, color: colors.ink, flexShrink: 0, maxWidth: '55%' },
   tag: {
-    fontFamily: fonts.label, fontSize: 11,
-    color: colors.ink,
-    backgroundColor: colors.yellow,
-    borderWidth: 3,
-    borderColor: colors.border,
-    paddingHorizontal: 5,
+    fontFamily: fonts.label,
+    fontSize: 11,
+    color: colors.accentDark,
+    backgroundColor: colors.accentSoft,
+    borderRadius: 10,
+    paddingHorizontal: 7,
     paddingVertical: 1,
     overflow: 'hidden',
   },
-  time: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  roleTag: { flexShrink: 1, color: '#4a4752', backgroundColor: colors.sand },
+  time: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   preview: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
-  typing: { fontStyle: 'italic', color: colors.teal },
-  unreadDot: {
-    width: 14,
-    height: 14,
-    borderWidth: 3,
-    borderColor: colors.border,
-    backgroundColor: colors.coral,
+  typing: { fontStyle: 'italic', color: colors.green },
+  unreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
+  tools: { gap: 10, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
+  search: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 10,
+    backgroundColor: colors.white,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: colors.ink,
   },
+  filter: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: 10, backgroundColor: colors.sand },
+  filterBtn: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  filterOn: {
+    backgroundColor: colors.white,
+    shadowColor: colors.ink,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+  },
+  filterText: { fontFamily: fonts.label, fontSize: 13, color: '#4a4752' },
+  filterCount: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
 });

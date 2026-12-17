@@ -121,12 +121,11 @@ export function OfficeView({
             onOpen={() => onOpenChat(bot.id)}
           />
         ))}
-        <button type="button" className="team-card team-empty" onClick={onHire}>
+        <button type="button" className="team-card team-empty" onClick={onHire} aria-label={`Hire a teammate through ${HR_BOT.name}`}>
           <span className="team-empty-plus" aria-hidden="true">
             <PlusIcon size={22} />
           </span>
-          <strong>Empty desk</strong>
-          <span>Ask {HR_BOT.name} to hire someone</span>
+          <strong>Hire</strong>
         </button>
       </div>
 

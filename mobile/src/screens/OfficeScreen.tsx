@@ -114,16 +114,14 @@ export function OfficeScreen({
         ))}
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={`Hire a teammate through ${HR_BOT.name}`}
           onPress={onHire}
           style={({ pressed }) => [styles.card, styles.empty, pressed && styles.pressed]}
         >
           <View style={styles.emptyPlus}>
             <Text style={styles.emptyPlusText}>+</Text>
           </View>
-          <View style={styles.who}>
-            <Text style={styles.name}>Empty desk</Text>
-            <Text style={styles.role}>Ask {HR_BOT.name} to hire someone</Text>
-          </View>
+          <Text style={styles.name}>Hire</Text>
         </Pressable>
       </View>
 
