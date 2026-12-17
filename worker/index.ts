@@ -42,7 +42,7 @@ import {
 } from "./llm";
 import { NO_DICTATION_PROVIDER, pickDictationProvider } from "../shared/speech";
 import { transcribe } from "./speech";
-import { FILE_LIMITS, PHONE_PROMPT, normalizeFilePath } from "../shared/tools";
+import { FILE_LIMITS, PHONE_PROMPT, WRITING_PROMPT, normalizeFilePath } from "../shared/tools";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -479,6 +479,7 @@ app.post("/api/chats/:id/messages", async (c) => {
                   effort: bot.effort,
                   system:
                     (room ? roomSystemPrompt(bot, room, members, settings.officeName) : dmSystemPrompt(bot, settings.officeName)) +
+                    `\n\n${WRITING_PROMPT}` +
                     (onPhone ? `\n\n${PHONE_PROMPT}` : ""),
                   turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
                   signal: abort.signal,
