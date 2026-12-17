@@ -16,6 +16,7 @@ The web app (`../src`, `../worker`) needs a server. The phone app does not: the 
 | `src/store.ts` | `src/store.ts` | Same hook, imports the engine. |
 | `worker/hr.ts`, `src/hr.ts`, `src/components/HrPane.tsx` | `src/core/hr.ts`, `src/hr.ts`, `src/screens/HrScreen.tsx` | Hiring through Harper from HR. `core/hr.ts` is a copy of `worker/hr.ts`; the chat is kept in the settings table instead of localStorage. |
 | `src/components/*` | `src/ui/*`, `src/screens/*` | Screens rebuilt with React Native views. Teammates are smooth vector heads drawn from `../shared/faces.ts` (`src/components/Face.tsx` on the web, `src/ui/Face.tsx` here); old person and cat avatars are converted by `../shared/avatar.ts`. |
+| `shared/tools.ts` used by `worker/llm.ts`, `src/components/FilesView.tsx` | `shared/tools.ts` used by `src/core/llm.ts`, `src/screens/FilesScreen.tsx` | Teammates' tools: free web search (Keenable keyless tier), reading web pages, and the shared Markdown file workspace (`files` table). The Files tab shows and edits it. |
 | `src/components/Look.tsx` | `src/ui/Look.tsx` | The look preview, Shuffle look and pickers on the hire sheet. |
 | Inter from @fontsource-variable | `fonts` in `src/ui/theme.ts`, loaded with `useFonts` in `App.tsx` | Inter everywhere. Calm office look: white cards on warm grey, 1pt borders, rounded corners, one indigo accent (`colors.accent`). |
 

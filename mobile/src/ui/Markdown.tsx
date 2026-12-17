@@ -58,6 +58,7 @@ type Block =
   | { kind: 'h'; level: number; text: string }
   | { kind: 'li'; marker: string; text: string }
   | { kind: 'quote'; text: string }
+  | { kind: 'table'; rows: string[][] }
   | { kind: 'code'; text: string }
   | { kind: 'rule' };
 
@@ -82,6 +83,18 @@ function parse(source: string): Block[] {
     }
     if (line.trim() === '') {
       flush();
+      continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      flush();
+      const rows: string[][] = [];
+      for (; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]); i++) {
+        const cells = lines[i].trim().slice(1, -1).split('|').map((cell) => cell.trim());
+        // The |---|---| line under the header only marks it; skip it.
+        if (!cells.every((cell) => /^:?-+:?$/.test(cell))) rows.push(cells);
+      }
+      i--;
+      blocks.push({ kind: 'table', rows });
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -127,7 +140,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         switch (block.kind) {
           case 'h':
             return (
-              <Text key={key} selectable style={[styles.text, block.level <= 2 ? styles.h2 : styles.h3]}>
+              <Text key={key} selectable style={[styles.text, block.level === 1 ? styles.h1 : block.level === 2 ? styles.h2 : styles.h3]}>
                 {inline(block.text, key)}
               </Text>
             );
@@ -147,6 +160,22 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
                   {inline(block.text, key)}
                 </Text>
               </View>
+            );
+          case 'table':
+            return (
+              <ScrollView key={key} horizontal style={{ flexGrow: 0 }}>
+                <View style={styles.table}>
+                  {block.rows.map((row, r) => (
+                    <View key={r} style={[styles.tr, r === 0 && styles.th]}>
+                      {row.map((cell, c) => (
+                        <Text key={c} selectable style={[styles.text, styles.td, r === 0 && styles.thText]}>
+                          {inline(cell, `${key}-${r}-${c}`)}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
             );
           case 'code':
             return (
@@ -173,8 +202,14 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
 const styles = StyleSheet.create({
   root: { gap: 7 },
   text: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.ink },
-  h2: { fontFamily: fonts.label, fontSize: 13, lineHeight: 22 },
-  h3: { fontFamily: fonts.label, fontSize: 12, },
+  h1: { fontFamily: fonts.labelBold, fontSize: 20, lineHeight: 26 },
+  h2: { fontFamily: fonts.label, fontSize: 17, lineHeight: 23 },
+  h3: { fontFamily: fonts.label, fontSize: 15 },
+  table: { borderWidth: 1, borderColor: colors.border, borderRadius: 6, overflow: 'hidden' },
+  tr: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border },
+  th: { borderTopWidth: 0, backgroundColor: colors.sand },
+  td: { minWidth: 90, maxWidth: 220, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15 },
+  thText: { fontFamily: fonts.label },
   bold: { fontWeight: '800' },
   italic: { fontStyle: 'italic' },
   code: { fontFamily: MONO, fontSize: 14, backgroundColor: colors.sand },

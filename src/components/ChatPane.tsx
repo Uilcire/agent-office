@@ -31,7 +31,7 @@ function timeLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const BotText = memo(function BotText({ text }: { text: string }) {
+export const BotText = memo(function BotText({ text }: { text: string }) {
   return (
     <div className="markdown">
       <Markdown
@@ -56,28 +56,31 @@ function BotRow({
   showName,
   text,
   message,
+  activity,
 }: {
   author: Bot | null;
   showName: boolean;
+  /** What the author is doing with a tool, shown while they work. */
+  activity?: string;
   /** The text so far; empty while the author has not written anything yet. */
   text: string;
   /** The saved message, once the reply is finished. */
   message: Message | null;
 }) {
-  if (!text) {
-    // Nothing written yet: a typing indicator rather than an empty bubble.
-    return (
-      <div className="typing-row" role="status">
-        <span className="typing-bubble px" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        {author?.name ?? "A teammate"} is typing
-      </div>
-    );
-  }
+  const typing = (
+    <div className="typing-row" role="status">
+      <span className="typing-bubble px" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      {activity ? `${author?.name ?? "A teammate"}: ${activity}…` : `${author?.name ?? "A teammate"} is typing`}
+    </div>
+  );
+  // Nothing written yet: a typing indicator rather than an empty bubble.
+  if (!text) return typing;
   return (
+    <>
     <div className="msg msg-bot">
       {author ? <Avatar config={author.avatar} size={34} /> : <span className="avatar avatar-gone" />}
       <div className="msg-body">
@@ -93,6 +96,8 @@ function BotRow({
         )}
       </div>
     </div>
+    {activity && typing}
+    </>
   );
 }
 
@@ -288,7 +293,7 @@ export function ChatPane({
           return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} />;
         })}
 
-        {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} />}
+        {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}
 
         {error && (
           <p className="chat-error" role="alert">

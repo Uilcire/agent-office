@@ -289,6 +289,8 @@ export async function sendMessage(
               turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
               signal,
               onText,
+              tools: { files: db.fileStore, authorId: bot.id, fetch: (url, init) => fetch(url, init), signal },
+              onActivity: (label) => onEvent({ type: 'activity', label }),
             })
           : await streamDemoReply({ line: demoLine(bot, room !== null), signal, onText });
       } catch (err) {

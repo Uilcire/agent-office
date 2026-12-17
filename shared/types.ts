@@ -220,6 +220,8 @@ export type StreamEvent =
   | { type: "start"; userMessage: Message | null }
   | { type: "turn"; authorId: string; messageId: string }
   | { type: "delta"; text: string }
+  /** What the speaking teammate is doing with a tool, such as "Searching the web for …"; "" when it is done. */
+  | { type: "activity"; label: string }
   | { type: "message"; message: Message }
   | { type: "pass"; authorId: string }
   | { type: "turn-error"; authorId: string; message: string }

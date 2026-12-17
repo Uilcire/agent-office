@@ -4,7 +4,8 @@ import { BotForm } from "./components/BotForm";
 import { ChatList } from "./components/ChatList";
 import { ChatPane, type OpenChat } from "./components/ChatPane";
 import { HrPane } from "./components/HrPane";
-import { ChatIcon, GearIcon, OfficeIcon, PlusIcon } from "./components/Icons";
+import { ChatIcon, FileIcon, GearIcon, OfficeIcon, PlusIcon } from "./components/Icons";
+import { FilesView } from "./components/FilesView";
 import { ConfirmDialog } from "./components/Modal";
 import { OfficeView } from "./components/Office";
 import { RoomForm } from "./components/RoomForm";
@@ -12,7 +13,7 @@ import { SettingsView } from "./components/SettingsView";
 import { useHr } from "./hr";
 import { useOffice } from "./store";
 
-type View = "office" | "chats" | "settings";
+type View = "office" | "chats" | "files" | "settings";
 interface Route {
   view: View;
   /** The open chat: a teammate's id or a room's id. */
@@ -22,7 +23,9 @@ interface Route {
 // The address bar holds the current screen as a hash, e.g. #/office/<chat id>,
 // so the browser's Back button and a page reload both behave as expected.
 function parseRoute(hash: string): Route {
-  const [view, chatId] = hash.replace(/^#\/?/, "").split("/");
+  const [view, chatId, ...rest] = hash.replace(/^#\/?/, "").split("/");
+  // A file's path has slashes of its own; it is everything after #/files/.
+  if (view === "files") return { view, chatId: chatId ? decodeURIComponent([chatId, ...rest].join("/")) : null };
   if (view === "chats") return { view, chatId: chatId || null };
   if (view === "settings") return { view, chatId: null };
   return { view: "office", chatId: chatId || null };
@@ -36,7 +39,8 @@ function useRoute(): [Route, (view: View, chatId?: string | null) => void] {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
   const navigate = useCallback((view: View, chatId?: string | null) => {
-    window.location.hash = chatId ? `/${view}/${chatId}` : `/${view}`;
+    const target = chatId && view === "files" ? chatId.split("/").map(encodeURIComponent).join("/") : chatId;
+    window.location.hash = target ? `/${view}/${target}` : `/${view}`;
   }, []);
   return [route, navigate];
 }
@@ -54,6 +58,7 @@ type Dialog =
 const NAV: { view: View; label: string; icon: typeof OfficeIcon }[] = [
   { view: "office", label: "Office", icon: OfficeIcon },
   { view: "chats", label: "Chats", icon: ChatIcon },
+  { view: "files", label: "Files", icon: FileIcon },
   { view: "settings", label: "Settings", icon: GearIcon },
 ];
 
@@ -65,18 +70,21 @@ export function App() {
   const { view } = route;
   const { bots, rooms, setOpenChat } = office;
   const hr = useHr(office.providers, bots);
-  const hrOpen = route.chatId === HR_CHAT_ID;
+  // Only Office and Chats open chats; in Files the address holds a file's path.
+  const chatCapable = view === "office" || view === "chats";
+  const routeChatId = chatCapable ? route.chatId : null;
+  const hrOpen = routeChatId === HR_CHAT_ID;
 
   let open: OpenChat | null = null;
-  const openBot = route.chatId ? bots.find((bot) => bot.id === route.chatId) : undefined;
-  const openRoom = route.chatId && !openBot ? rooms.find((room) => room.id === route.chatId) : undefined;
+  const openBot = routeChatId ? bots.find((bot) => bot.id === routeChatId) : undefined;
+  const openRoom = routeChatId && !openBot ? rooms.find((room) => room.id === routeChatId) : undefined;
   if (openBot) {
     open = { kind: "dm", bot: openBot };
   } else if (openRoom) {
     const members = openRoom.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => bot !== undefined);
     open = { kind: "room", room: openRoom, members };
   }
-  const openId = open ? route.chatId : null;
+  const openId = open ? routeChatId : null;
 
   useEffect(() => {
     setOpenChat(openId);
@@ -84,8 +92,8 @@ export function App() {
 
   // Drop a chat id from the address if that teammate or room no longer exists.
   useEffect(() => {
-    if (office.status === "ready" && route.chatId && !openId && !hrOpen) navigate(view);
-  }, [office.status, route.chatId, openId, hrOpen, navigate, view]);
+    if (office.status === "ready" && routeChatId && !openId && !hrOpen) navigate(view);
+  }, [office.status, routeChatId, openId, hrOpen, navigate, view]);
 
   useEffect(() => {
     document.title = office.settings.officeName;
@@ -114,7 +122,7 @@ export function App() {
   }
 
   const anyUnread = [...bots, ...rooms].some((chat) => office.unread[chat.id]);
-  const chatView = view === "settings" ? "chats" : view;
+  const chatView = chatCapable ? view : "chats";
   const openChat = (chatId: string) => navigate(chatView, chatId);
   const closeDialog = () => setDialog(null);
   /** Hiring starts with a chat with HR, who writes up a candidate for the user to confirm. */
@@ -147,7 +155,7 @@ export function App() {
       await office.updateBot(dialog.id, input);
     } else {
       const bot = await office.hire(input);
-      navigate(view === "settings" ? "office" : view, bot.id);
+      navigate(chatCapable ? view : "office", bot.id);
     }
     closeDialog();
   };
@@ -178,7 +186,7 @@ export function App() {
       )}
       {NAV.map(({ view: target, label, icon: IconFor }) => {
         // While the hiring chat is open, Hire is the lit tab, not Office or Chats.
-        const on = view === target && !(hrOpen && target !== "settings");
+        const on = view === target && !(hrOpen && (target === "office" || target === "chats"));
         const button = (
           <button
             key={target}
@@ -194,7 +202,7 @@ export function App() {
           </button>
         );
         if (target !== "settings") return button;
-        const hiring = hrOpen && view !== "settings";
+        const hiring = hrOpen;
         return [
           <button
             key="hire"
@@ -214,7 +222,7 @@ export function App() {
   );
 
   return (
-    <div className={`app${open || (hrOpen && view !== "settings") ? " has-chat" : ""}`}>
+    <div className={`app${open || hrOpen ? " has-chat" : ""}`}>
       {nav("rail")}
 
       <main className={`main view-${view}`}>
@@ -260,7 +268,11 @@ export function App() {
           />
         )}
 
-        {view !== "settings" && open && openId && (
+        {view === "files" && (
+          <FilesView bots={bots} openPath={route.chatId} onOpen={(path) => navigate("files", path)} />
+        )}
+
+        {chatCapable && open && openId && (
           <ChatPane
             chat={open}
             bots={bots}
@@ -278,7 +290,7 @@ export function App() {
           />
         )}
 
-        {view !== "settings" && hrOpen && (
+        {chatCapable && hrOpen && (
           <HrPane
             hr={hr}
             providers={office.providers}

@@ -1,4 +1,4 @@
-// The phone app: three tabs (Office, Chats, Settings), one open chat on top of
+// The phone app: four tabs (Office, Chats, Files, Settings), one open chat on top of
 // them, and sheets for hiring teammates and setting up rooms. It mirrors the
 // web app's src/App.tsx.
 
@@ -15,22 +15,24 @@ import { useHr } from './src/hr';
 import { BotForm } from './src/screens/BotForm';
 import { ChatListScreen } from './src/screens/ChatListScreen';
 import { ChatScreen, type OpenChat } from './src/screens/ChatScreen';
+import { FilesScreen } from './src/screens/FilesScreen';
 import { HrScreen } from './src/screens/HrScreen';
 import { OfficeScreen } from './src/screens/OfficeScreen';
 import { RoomForm } from './src/screens/RoomForm';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useOffice } from './src/store';
 import { Button, confirm } from './src/ui/controls';
-import { ChatIcon, GearIcon, OfficeIcon, PencilIcon } from './src/ui/Icons';
+import { ChatIcon, FileIcon, GearIcon, OfficeIcon, PencilIcon } from './src/ui/Icons';
 import { colors, fonts, LINE, ui } from './src/ui/theme';
 
-type Tab = 'office' | 'chats' | 'settings';
+type Tab = 'office' | 'chats' | 'files' | 'settings';
 
 type Dialog = { kind: 'hire' } | { kind: 'edit-bot'; id: string } | { kind: 'new-room' } | { kind: 'edit-room'; id: string } | null;
 
 const TABS: { tab: Tab; label: string; icon: typeof OfficeIcon }[] = [
   { tab: 'office', label: 'Office', icon: OfficeIcon },
   { tab: 'chats', label: 'Chats', icon: ChatIcon },
+  { tab: 'files', label: 'Files', icon: FileIcon },
   { tab: 'settings', label: 'Settings', icon: GearIcon },
 ];
 
@@ -211,6 +213,7 @@ function Main() {
                 hrBusy={hr.reply !== undefined}
               />
             )}
+            {tab === 'files' && <FilesScreen bots={bots} />}
             {tab === 'settings' && (
               <SettingsScreen
                 settings={office.settings}
