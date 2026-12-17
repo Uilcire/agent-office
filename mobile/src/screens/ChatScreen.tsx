@@ -1,7 +1,7 @@
 // One open chat: a teammate, or a room with its conference table on top.
 // Ported from the web app's src/components/ChatPane.tsx.
 
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Animated,
   Easing,
@@ -26,7 +26,10 @@ import { Avatar, characterName } from '../ui/Face';
 import { isNotice, type ChatEntry, type Turn } from '../store';
 import { Chip, IconButton } from '../ui/controls';
 import { BackIcon, BroomIcon, ChevronRight, PencilIcon, PlayIcon } from '../ui/Icons';
-import { Markdown } from '../ui/Markdown';
+import { Markdown, OpenFileContext } from '../ui/Markdown';
+import { filesMentioned } from '../../../shared/tools';
+import * as db from '../core/db';
+import { FileIcon } from '../ui/Icons';
 import { ChatComposer } from '../ui/ChatComposer';
 import { RoomScene } from '../ui/RoomScene';
 import { colors, fonts, LINE, ui } from '../ui/theme';
@@ -77,13 +80,50 @@ function TypingDots() {
   );
 }
 
+/** Cards for the workspace files a reply wrote or mentions; each opens its file. */
+function FileCards({ paths }: { paths: string[] }) {
+  const openFile = useContext(OpenFileContext);
+  if (paths.length === 0 || !openFile) return null;
+  return (
+    <View style={styles.fileCards}>
+      {paths.map((path) => {
+        const cut = path.lastIndexOf('/');
+        return (
+          <Pressable
+            key={path}
+            onPress={() => openFile(path)}
+            style={({ pressed }) => [styles.fileCard, pressed && { backgroundColor: colors.sand }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${path}`}
+          >
+            <View style={styles.fileCardIcon}>
+              <FileIcon size={18} color="#2a4a75" />
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.fileCardName} numberOfLines={1}>
+                {path.slice(cut + 1)}
+              </Text>
+              <Text style={styles.fileCardHint} numberOfLines={1}>
+                {cut >= 0 ? `${path.slice(0, cut + 1)} · ` : ''}Open in Files
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function BotRow({
   author,
   showName,
   text,
   message,
   activity,
+  files = [],
 }: {
+  /** Workspace paths, to show a card for each file the reply mentions. */
+  files?: string[];
   author: Bot | null;
   showName: boolean;
   /** What the author is doing with a tool, shown while they work. */
@@ -97,7 +137,7 @@ function BotRow({
   const typing = (
     <View style={styles.typingRow} accessibilityRole="text">
       <TypingDots />
-      <Text style={styles.typingText}>{activity ? `${name}: ${activity}…` : `${name} is typing`}</Text>
+      <Text style={styles.typingText}>{`${name} is ${activity ?? 'working'}…`}</Text>
     </View>
   );
   // Nothing written yet: a typing indicator rather than an empty bubble.
@@ -111,6 +151,7 @@ function BotRow({
         <View style={[styles.bubble, styles.botBubble]}>
           <Markdown text={text} />
         </View>
+        {message && <FileCards paths={filesMentioned(text, files)} />}
         {message && (
           <Text style={styles.meta}>
             {timeLabel(message.createdAt)}
@@ -159,6 +200,7 @@ export function ChatScreen({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<string[]>([]);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stickToBottom = useRef(true);
@@ -248,6 +290,19 @@ export function ChatScreen({
   );
 
   const chatId = isRoom ? chat.room.id : chat.bot.id;
+
+  // The workspace's paths, so replies that mention a file get a card for it.
+  // Teammates write files as they reply, so look again whenever a message lands.
+  const messageCount = entries?.length ?? 0;
+  useEffect(() => {
+    let live = true;
+    db.listFiles()
+      .then((list) => live && setFiles(list.map((f) => f.path)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [chatId, messageCount]);
   const title = isRoom ? chat.room.name : chat.bot.name;
   const members = isRoom ? chat.members : [chat.bot];
   const busy = turn !== undefined;
@@ -269,7 +324,7 @@ export function ChatScreen({
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed) return;
     setDraft('');
     stickToBottom.current = true;
     const reached = await onSend(trimmed);
@@ -289,7 +344,13 @@ export function ChatScreen({
 
   const hasMessages = entries?.some((entry) => !isNotice(entry)) ?? false;
   const empty = entries !== undefined && entries.length === 0 && !busy;
-  const placeholder = isRoom ? 'Message the room, or @name' : `Message ${title}`;
+  const placeholder = busy
+    ? isRoom
+      ? 'Steer the room while they work'
+      : `Steer ${title} while they work`
+    : isRoom
+      ? 'Message the room, or @name'
+      : `Message ${title}`;
   return (
     <Animated.View style={[styles.root, { transform: [{ translateX: slide }] }]} {...backSwipe.panHandlers}>
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -407,7 +468,7 @@ export function ChatScreen({
             );
           }
           const author = bots.find((bot) => bot.id === entry.authorId) ?? null;
-          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} />;
+          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
         })}
 
         {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}
@@ -507,6 +568,24 @@ const styles = StyleSheet.create({
   userRow: { alignItems: 'flex-end', gap: 3, marginLeft: 44 },
   botRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginRight: 24 },
   botBody: { flex: 1, alignItems: 'flex-start', gap: 3 },
+  fileCards: { gap: 6, marginTop: 4, alignSelf: 'stretch' },
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 14,
+    borderWidth: LINE,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+  },
+  fileCardIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5edf7' },
+  fileCardName: { fontFamily: fonts.label, fontSize: 14, color: colors.ink },
+  fileCardHint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   author: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
   goneAvatar: { width: 44, height: 44, borderWidth: 3, borderColor: colors.border, backgroundColor: colors.sand },
   bubble: {

@@ -8,24 +8,37 @@ import type { Bot, Room } from '../../../shared/types';
 import { useFeedbackScreen } from '../feedback';
 import { HR_BOT } from '../hr';
 import { Avatar } from '../ui/Face';
+import { activityWord } from '../../../shared/tools';
 import { colors, fonts, RADIUS } from '../ui/theme';
 
 type Tone = 'busy' | 'new' | 'free';
 
-function statusOf(typing: boolean, unread: boolean): { label: string; tone: Tone } {
-  if (typing) return { label: 'Typing…', tone: 'busy' };
+function statusOf(typing: boolean, unread: boolean, activity?: string): { label: string; tone: Tone } {
+  if (typing) return { label: activityWord(activity), tone: 'busy' };
   if (unread) return { label: 'New reply', tone: 'new' };
   return { label: 'Available', tone: 'free' };
 }
 
 const PILL: Record<Tone, { backgroundColor: string; color: string }> = {
   busy: { backgroundColor: '#fff3d6', color: '#7a5300' },
-  new: { backgroundColor: colors.accentSoft, color: colors.accentDark },
+  new: { backgroundColor: colors.accent, color: colors.white },
   free: { backgroundColor: colors.sand, color: '#5f5b66' },
 };
 
-function TeamCard({ bot, typing, unread, onPress }: { bot: Bot; typing: boolean; unread: boolean; onPress: () => void }) {
-  const status = statusOf(typing, unread);
+function TeamCard({
+  bot,
+  typing,
+  activity,
+  unread,
+  onPress,
+}: {
+  bot: Bot;
+  typing: boolean;
+  activity?: string;
+  unread: boolean;
+  onPress: () => void;
+}) {
+  const status = statusOf(typing, unread, activity);
   const isHr = bot === HR_BOT;
   const last = bot.lastMessage
     ? `${bot.lastMessage.sender === 'user' ? 'You: ' : ''}${bot.lastMessage.content}`
@@ -80,7 +93,7 @@ export function OfficeScreen({
   bots: Bot[];
   rooms: Room[];
   /** Ids of bots that are writing a reply right now, in any chat. */
-  typingBots: Set<string>;
+  typingBots: Map<string, string>;
   /** Per chat id: the bot that is talking there right now. */
   speaking: Record<string, string | null | undefined>;
   unread: Record<string, boolean | undefined>;
@@ -108,6 +121,7 @@ export function OfficeScreen({
             key={bot.id}
             bot={bot}
             typing={typingBots.has(bot.id)}
+            activity={typingBots.get(bot.id)}
             unread={Boolean(unread[bot.id])}
             onPress={() => onOpenChat(bot.id)}
           />

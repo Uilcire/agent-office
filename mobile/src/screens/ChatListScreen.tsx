@@ -116,9 +116,9 @@ export function ChatListScreen({
   );
 
   const previewText = (row: Row): string => {
-    if (row.isHr) return hrBusy ? 'typing…' : row.fallback;
+    if (row.isHr) return hrBusy ? 'working…' : row.fallback;
     const turn = streaming[row.id];
-    if (turn) return row.isRoom && turn.authorId ? `${nameOf(turn.authorId)} is typing…` : 'typing…';
+    if (turn) return `${row.isRoom && turn.authorId ? `${nameOf(turn.authorId)} is ` : ''}${turn.activity ?? 'working'}…`;
     const last = row.lastMessage;
     if (!last) return row.fallback;
     const content = last.content.replace(/\s+/g, ' ');

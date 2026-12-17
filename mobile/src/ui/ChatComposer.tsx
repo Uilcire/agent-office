@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefOb
 import { Pressable, StyleSheet, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 
 import type { Provider } from '../../../shared/types';
-import { KeyboardIcon, MicIcon, SendIcon, StopIcon } from './Icons';
+import { KeyboardIcon, MicIcon, SendIcon } from './Icons';
 import { colors, fonts, LINE } from './theme';
 import { useDictation, type DictationNote } from './useDictation';
 
@@ -71,10 +71,6 @@ export function ChatComposer({
   dictation.onAutoStop.current = () => void release();
 
   const onGrant = (event: GestureResponderEvent) => {
-    if (busy) {
-      onStop();
-      return;
-    }
     if (disabled) return;
     touchY.current = event.nativeEvent.pageY;
     cancelRef.current = false;
@@ -92,17 +88,23 @@ export function ChatComposer({
   };
 
   const onEnd = () => {
-    if (busy || disabled) return;
+    if (disabled) return;
     void release();
   };
 
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  let barLabel = 'Hold to talk';
-  if (busy) barLabel = 'Replying… tap to stop';
-  else if (disabled) barLabel = placeholder;
+  // While teammates work, talking or typing steers them; the square button stops them.
+  let barLabel = busy ? 'Hold to talk and steer' : 'Hold to talk';
+  if (disabled) barLabel = placeholder;
   else if (phase === 'transcribing') barLabel = 'Sending…';
   else if (cancelling) barLabel = 'Let go to cancel';
   else if (recording) barLabel = `Let go to send  ${time}`;
+
+  const stopButton = busy ? (
+    <Pressable style={[styles.send, styles.stop]} onPress={onStop} accessibilityLabel="Stop" hitSlop={4}>
+      <View style={styles.stopSquare} />
+    </Pressable>
+  ) : null;
 
   const shownNote: DictationNote =
     recording && !cancelling ? { text: 'Listening… slide up to cancel', error: false } : note;
@@ -120,7 +122,6 @@ export function ChatComposer({
                 styles.bar,
                 recording && styles.barRecording,
                 cancelling && styles.barCancel,
-                busy && styles.barBusy,
                 (disabled || phase === 'transcribing') && { opacity: 0.55 },
               ]}
               onStartShouldSetResponder={() => true}
@@ -134,14 +135,15 @@ export function ChatComposer({
               }}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={busy ? 'Stop the replies' : 'Hold to talk'}
-              accessibilityHint={busy ? undefined : 'Hold while you speak, let go to send'}
+              accessibilityLabel="Hold to talk"
+              accessibilityHint="Hold while you speak, let go to send"
             >
-              {busy ? <StopIcon size={16} color={colors.white} /> : <MicIcon size={18} color={recording || cancelling ? colors.white : colors.ink} />}
-              <Text style={[styles.barText, (busy || recording || cancelling) && { color: colors.white }]} numberOfLines={1}>
+              <MicIcon size={18} color={recording || cancelling ? colors.white : colors.ink} />
+              <Text style={[styles.barText, (recording || cancelling) && { color: colors.white }]} numberOfLines={1}>
                 {barLabel}
               </Text>
             </View>
+            {stopButton}
             <Pressable
               style={styles.bubble}
               onPress={() => {
@@ -167,20 +169,15 @@ export function ChatComposer({
               editable={!disabled}
               multiline
             />
-            {busy ? (
-              <Pressable style={[styles.send, styles.stop]} onPress={onStop} accessibilityLabel="Stop the replies">
-                <StopIcon color={colors.white} />
-              </Pressable>
-            ) : (
-              <Pressable
-                style={[styles.send, (draft.trim() === '' || disabled) && { opacity: 0.45 }]}
-                disabled={draft.trim() === '' || disabled}
-                onPress={() => onSubmit(draft)}
-                accessibilityLabel="Send"
-              >
-                <SendIcon color={colors.white} />
-              </Pressable>
-            )}
+            <Pressable
+              style={[styles.send, (draft.trim() === '' || disabled) && { opacity: 0.45 }]}
+              disabled={draft.trim() === '' || disabled}
+              onPress={() => onSubmit(draft)}
+              accessibilityLabel={busy ? 'Send to steer' : 'Send'}
+            >
+              <SendIcon color={colors.white} />
+            </Pressable>
+            {stopButton}
             <Pressable
               style={styles.bubble}
               onPress={() => {
@@ -258,4 +255,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stop: { backgroundColor: colors.ink },
+  stopSquare: { width: 14, height: 14, borderRadius: 3, backgroundColor: colors.white },
 });

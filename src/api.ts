@@ -41,6 +41,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  /** Send a message to a chat whose teammates are still working; they read it at their next step. */
+  steer: (chatId: string, content: string) =>
+    request<{ message: Message }>("POST", `/api/chats/${chatId}/steer`, { content }).then((r) => r.message),
   files: () => request<{ files: FileEntry[] }>("GET", "/api/files").then((r) => r.files),
   readFile: (path: string) => request<{ file: OfficeFile }>("GET", `/api/file?path=${encodeURIComponent(path)}`).then((r) => r.file),
   writeFile: (path: string, content: string) =>
@@ -136,7 +139,9 @@ export function sendMessage(
   signal: AbortSignal,
   onEvent: (event: StreamEvent) => void,
 ): Promise<void> {
-  return streamPost(`/api/chats/${chatId}/messages`, content === null ? { continue: true } : { content }, signal, onEvent);
+  // On a phone-sized screen, teammates are asked to keep their layout narrow.
+  const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches;
+  return streamPost(`/api/chats/${chatId}/messages`, { ...(content === null ? { continue: true } : { content }), compact }, signal, onEvent);
 }
 
 /** Send the hiring chat to HR and read its next message as it streams in. */

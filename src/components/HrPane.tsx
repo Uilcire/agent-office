@@ -44,7 +44,7 @@ function HrRow({ text, children }: { text: string | null; children?: React.React
           <i />
           <i />
         </span>
-        {HR_NAME} is typing
+        {HR_NAME} is working…
       </div>
     );
   }

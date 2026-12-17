@@ -23,7 +23,7 @@ function changedLabel(timestamp: number): string {
     : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export function FilesScreen({ bots }: { bots: Bot[] }) {
+export function FilesScreen({ bots, request }: { bots: Bot[]; request?: { path: string; at: number } | null }) {
   useFeedbackScreen('Files');
   const insets = useSafeAreaInsets();
   const [files, setFiles] = useState<FileEntry[] | null>(null);
@@ -38,6 +38,10 @@ export function FilesScreen({ bots }: { bots: Bot[] }) {
       .catch(() => setFiles([]));
   }, []);
   useEffect(refresh, [refresh]);
+  // A chat asked to open a file.
+  useEffect(() => {
+    if (request) setOpenPath(request.path);
+  }, [request]);
 
   if (openPath !== null) {
     return (

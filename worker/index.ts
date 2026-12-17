@@ -42,7 +42,7 @@ import {
 } from "./llm";
 import { NO_DICTATION_PROVIDER, pickDictationProvider } from "../shared/speech";
 import { transcribe } from "./speech";
-import { FILE_LIMITS, normalizeFilePath } from "../shared/tools";
+import { FILE_LIMITS, PHONE_PROMPT, normalizeFilePath } from "../shared/tools";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -338,6 +338,21 @@ function filePath(raw: unknown): string {
   }
 }
 
+// A message sent while teammates are still working in this chat. The running
+// reply reads it at its next step; nothing streams back from here.
+app.post("/api/chats/:id/steer", async (c) => {
+  const chatId = c.req.param("id");
+  const body = await readBody(c.req.raw);
+  const content = text(body.content, "Message", LIMITS.message);
+  const office = await db.loadOffice(c.env.DB);
+  if (!office.bots.some((bot) => bot.id === chatId) && !office.rooms.some((room) => room.id === chatId)) {
+    return c.json({ error: "That chat no longer exists." }, 404);
+  }
+  const message: Message = { id: crypto.randomUUID(), chatId, sender: "user", authorId: null, content, note: null, createdAt: Date.now() };
+  await db.insertMessage(c.env.DB, message);
+  return c.json({ message });
+});
+
 app.get("/api/chats/:id/messages", async (c) => {
   return c.json(await db.listMessages(c.env.DB, c.req.param("id")));
 });
@@ -362,6 +377,8 @@ app.post("/api/chats/:id/messages", async (c) => {
   const chatId = c.req.param("id");
   const body = await readBody(c.req.raw);
   const continuing = body.continue === true;
+  // The web app says so when it is open on a narrow (phone) screen.
+  const onPhone = body.compact === true;
   const content = continuing ? null : text(body.content, "Message", LIMITS.message);
 
   const [office, settings, earlier] = await Promise.all([
@@ -407,13 +424,36 @@ app.post("/api/chats/:id/messages", async (c) => {
       const work = (async () => {
         send({ type: "start", userMessage });
 
+        // Messages the user sends while the teammates work (steering) are saved
+        // by POST /api/chats/:id/steer. Each is picked up once: between a
+        // teammate's tool steps, or before the next speaker is chosen.
+        const seen = new Set(history.map((m) => m.id));
+        const takeSteering = async (): Promise<Message[]> => {
+          const fresh = (await db.listMessages(database, chatId)).filter((m) => m.sender === "user" && !seen.has(m.id));
+          for (const m of fresh) {
+            seen.add(m.id);
+            history.push(m);
+          }
+          return fresh;
+        };
+
         // In a one-to-one chat the bot answers once. In a room the floor
         // decides who speaks, one after another, until nobody has more to add.
-        const floor = room
+        let floor = room
           ? new Floor(members, content, await floorAsker(database, members, history, botsById, settings.officeName, continuing, abort.signal))
           : null;
         let dmPending = dmBot;
         const nextSpeaker = async (): Promise<Bot | null> => {
+          // A message that arrived after the last speaker finished gets its own answer.
+          const late = await takeSteering();
+          if (late.length > 0) {
+            if (room) {
+              const latest = late[late.length - 1].content;
+              floor = new Floor(members, latest, await floorAsker(database, members, history, botsById, settings.officeName, false, abort.signal));
+            } else {
+              dmPending = dmBot;
+            }
+          }
           if (!floor) {
             const bot = dmPending;
             dmPending = null;
@@ -437,15 +477,16 @@ app.post("/api/chats/:id/messages", async (c) => {
                   provider,
                   model: bot.model,
                   effort: bot.effort,
-                  system: room
-                    ? roomSystemPrompt(bot, room, members, settings.officeName)
-                    : dmSystemPrompt(bot, settings.officeName),
+                  system:
+                    (room ? roomSystemPrompt(bot, room, members, settings.officeName) : dmSystemPrompt(bot, settings.officeName)) +
+                    (onPhone ? `\n\n${PHONE_PROMPT}` : ""),
                   turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
                   signal: abort.signal,
                   onText,
                   // Wrapped: Workers refuse a fetch called with another object as `this`.
                   tools: { files: db.fileStore(database), authorId: bot.id, fetch: (url, init) => fetch(url, init), signal: abort.signal },
                   onActivity: (label) => send({ type: "activity", label }),
+                  steer: async () => (await takeSteering()).map((m) => m.content),
                 })
               : await streamDemoReply({ line: demoLine(bot, room !== null), signal: abort.signal, onText });
           } catch (err) {

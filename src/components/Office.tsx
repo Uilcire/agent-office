@@ -2,10 +2,11 @@ import type { Bot, Room } from "../../shared/types";
 import { Avatar } from "./Face";
 import { PlusIcon } from "./Icons";
 import { HR_BOT } from "../hr";
+import { activityWord } from "../../shared/tools";
 
 /** What a teammate is up to, as a short status pill. */
-function statusOf(typing: boolean, unread: boolean): { label: string; tone: string } {
-  if (typing) return { label: "Typing…", tone: "is-busy" };
+function statusOf(typing: boolean, unread: boolean, activity?: string): { label: string; tone: string } {
+  if (typing) return { label: activityWord(activity), tone: "is-busy" };
   if (unread) return { label: "New reply", tone: "is-new" };
   return { label: "Available", tone: "is-free" };
 }
@@ -13,17 +14,20 @@ function statusOf(typing: boolean, unread: boolean): { label: string; tone: stri
 function TeamCard({
   bot,
   typing,
+  activity,
   unread,
   selected,
   onOpen,
 }: {
   bot: Bot;
   typing: boolean;
+  /** What the teammate is doing, such as "researching …". */
+  activity?: string;
   unread: boolean;
   selected: boolean;
   onOpen: () => void;
 }) {
-  const status = statusOf(typing, unread);
+  const status = statusOf(typing, unread, activity);
   const isHr = bot === HR_BOT;
   const last = bot.lastMessage
     ? `${bot.lastMessage.sender === "user" ? "You: " : ""}${bot.lastMessage.content}`
@@ -70,7 +74,7 @@ export function OfficeView({
   bots: Bot[];
   rooms: Room[];
   /** Ids of bots that are writing a reply right now, in any chat. */
-  typingBots: Set<string>;
+  typingBots: Map<string, string>;
   /** Per chat id: the bot that is talking there right now. */
   speaking: Record<string, string | null | undefined>;
   unread: Record<string, boolean | undefined>;
@@ -116,6 +120,7 @@ export function OfficeView({
             key={bot.id}
             bot={bot}
             typing={typingBots.has(bot.id)}
+            activity={typingBots.get(bot.id)}
             unread={Boolean(unread[bot.id])}
             selected={bot.id === selectedId}
             onOpen={() => onOpenChat(bot.id)}

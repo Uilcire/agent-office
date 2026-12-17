@@ -195,7 +195,7 @@ function HrRow({ text }: { text: string }) {
           <View style={[styles.typingDot, { opacity: 0.5 }]} />
           <View style={[styles.typingDot, { opacity: 0.3 }]} />
         </View>
-        <Text style={styles.typingText}>{HR_NAME} is typing</Text>
+        <Text style={styles.typingText}>{HR_NAME} is working…</Text>
       </View>
     );
   }

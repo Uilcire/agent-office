@@ -15,6 +15,7 @@ import {
   openAiTools,
   parseToolInput,
   runTool,
+  steerNote,
   textJoiner,
   toolActivity,
   type ToolContext,
@@ -189,6 +190,8 @@ interface CompletionOptions {
   tools?: ToolContext;
   /** Says what a tool is doing ("Searching the web for …"), and '' once it is done. */
   onActivity?: (label: string) => void;
+  /** Messages the user sent since the reply began; read between tool steps so the user can steer. */
+  steer?: () => Promise<string[]>;
 }
 
 /** Read a server-sent event stream, calling `onData` with each event's data and its event name. */
@@ -314,6 +317,8 @@ async function streamAnthropic(opts: CompletionOptions): Promise<ReplyResult> {
         results.push({ type: 'tool_result', tool_use_id: block.id, content: outcome.content, ...(outcome.isError ? { is_error: true } : {}) });
       }
       opts.onActivity?.('');
+      const steering = (await opts.steer?.()) ?? [];
+      if (steering.length > 0) results.push({ type: 'text', text: steerNote(steering) });
       messages.push({ role: 'user', content: results });
     }
   } catch (err) {
@@ -390,6 +395,8 @@ async function streamOpenAi(opts: CompletionOptions): Promise<ReplyResult> {
         messages.push({ role: 'tool', tool_call_id: toolCall.id, content: outcome.isError ? `Error: ${outcome.content}` : outcome.content });
       }
       opts.onActivity?.('');
+      const steering = (await opts.steer?.()) ?? [];
+      if (steering.length > 0) messages.push({ role: 'user', content: steerNote(steering) });
     }
   } catch (err) {
     if (opts.signal.aborted) return { text: out.text, note: 'stopped' };

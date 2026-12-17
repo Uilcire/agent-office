@@ -8,7 +8,7 @@ import { DICTATION_MAX_SECONDS, NO_DICTATION_PROVIDER, pickDictationProvider } f
 import type { Provider } from "../../shared/types";
 import { api } from "../api";
 import { DictationError, startRecording, type Recording } from "../dictation";
-import { KeyboardIcon, MicIcon, StopIcon } from "./Icons";
+import { KeyboardIcon, MicIcon } from "./Icons";
 
 type Phase = "idle" | "starting" | "recording" | "transcribing";
 type Note = { text: string; error: boolean } | null;
@@ -186,10 +186,6 @@ export function ChatComposer({
   const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    if (busy) {
-      onStop();
-      return;
-    }
     if (disabled) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointerY.current = event.clientY;
@@ -208,7 +204,7 @@ export function ChatComposer({
   };
 
   const onPointerUp = () => {
-    if (busy || disabled) return;
+    if (disabled) return;
     release();
   };
 
@@ -222,12 +218,18 @@ export function ChatComposer({
   };
 
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  let barLabel = "Hold to talk";
-  if (busy) barLabel = "Replying… tap to stop";
-  else if (disabled) barLabel = placeholder;
+  // While teammates work, talking or typing steers them; the square button stops them.
+  let barLabel = busy ? "Hold to talk and steer" : "Hold to talk";
+  if (disabled) barLabel = placeholder;
   else if (phase === "transcribing") barLabel = "Sending…";
   else if (cancelling) barLabel = "Let go to cancel";
   else if (isRecording) barLabel = `Let go to send ${time}`;
+
+  const stopButton = busy ? (
+    <button type="button" className="stop-btn" onClick={onStop} aria-label="Stop" title="Stop">
+      <span aria-hidden="true" />
+    </button>
+  ) : null;
 
   const shownNote: Note = isRecording && !cancelling ? { text: "Listening… slide up to cancel", error: false } : note;
 
@@ -242,8 +244,8 @@ export function ChatComposer({
         <div className="composer is-voice">
           <button
             type="button"
-            className={`talk-bar pxb${isRecording ? " is-recording" : ""}${cancelling ? " is-cancel" : ""}${busy ? " is-busy" : ""}`}
-            disabled={(disabled && !busy) || phase === "transcribing"}
+            className={`talk-bar pxb${isRecording ? " is-recording" : ""}${cancelling ? " is-cancel" : ""}`}
+            disabled={disabled || phase === "transcribing"}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -252,11 +254,12 @@ export function ChatComposer({
               release();
             }}
             onContextMenu={(event) => event.preventDefault()}
-            aria-label={busy ? "Stop the replies" : "Hold to talk"}
+            aria-label="Hold to talk"
           >
-            {busy ? <StopIcon size={16} /> : <MicIcon size={18} />}
+            <MicIcon size={18} />
             <span>{barLabel}</span>
           </button>
+          {stopButton}
           <button
             type="button"
             className="mode-bubble"
@@ -291,16 +294,10 @@ export function ChatComposer({
             onChange={(event) => onChangeDraft(event.target.value)}
             onKeyDown={onKeyDown}
           />
-          {busy ? (
-            <button type="button" className="send-btn pxb is-stop" onClick={onStop} aria-label="Stop the replies">
-              <StopIcon size={16} />
-              <span>Stop</span>
-            </button>
-          ) : (
-            <button type="submit" className="send-btn pxb" disabled={draft.trim() === "" || disabled}>
-              Send
-            </button>
-          )}
+          <button type="submit" className="send-btn pxb" disabled={draft.trim() === "" || disabled}>
+            {busy ? "Steer" : "Send"}
+          </button>
+          {stopButton}
           <button
             type="button"
             className="mode-bubble"
