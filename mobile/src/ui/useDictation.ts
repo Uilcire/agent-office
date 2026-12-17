@@ -97,7 +97,7 @@ export function useDictation(providers: Provider[], onNote: (note: DictationNote
     if (heldMs < MIN_MS) {
       setPhase('idle');
       await stopRecorder().catch(() => undefined);
-      onNote({ text: 'Hold the button while you talk, then let go to send.', error: false });
+      onNote({ text: 'Too short to send. Tap, talk, then tap again to send.', error: false });
       return null;
     }
     setPhase('transcribing');
@@ -162,7 +162,7 @@ export function useDictation(providers: Provider[], onNote: (note: DictationNote
         startedAt.current = Date.now();
         await stopRecorder().catch(() => undefined);
         setPhase('idle');
-        onNote({ text: 'Hold the button while you talk, then let go to send.', error: false });
+        onNote({ text: 'Too short to send. Tap, talk, then tap again to send.', error: false });
         return false;
       }
       return true;

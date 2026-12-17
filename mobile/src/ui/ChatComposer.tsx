@@ -1,17 +1,20 @@
-// The bottom of every chat: voice first, WeChat style. A wide "Hold to talk"
-// bar sends what you say when you let go (slide up to cancel); the small
-// keyboard bubble on the right switches to typing, and the mic bubble switches
-// back. Web twin: src/components/ChatComposer.tsx.
+// The bottom of every chat: voice first. Tap the wide bar to start recording
+// and tap again to send (the bubble beside it cancels). Holding works too: hold
+// while you talk and let go to send (slide up to cancel). The small keyboard
+// bubble on the right switches to typing, and the mic bubble switches back.
+// Web twin: src/components/ChatComposer.tsx.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 
 import type { Provider } from '../../../shared/types';
-import { KeyboardIcon, MicIcon, SendIcon } from './Icons';
+import { CloseIcon, KeyboardIcon, MicIcon, SendIcon } from './Icons';
 import { colors, fonts, LINE } from './theme';
 import { useDictation, type DictationNote } from './useDictation';
 
 /** How far up (in points) a finger must slide to cancel. */
 const CANCEL_DISTANCE = 70;
+/** A press shorter than this is a tap: recording keeps going until the next tap. */
+const TAP_MS = 350;
 
 export function ChatComposer({
   draft,
@@ -50,6 +53,22 @@ export function ChatComposer({
   const dictation = useDictation(providers, onNote);
   const { phase, seconds } = dictation;
   const recording = phase === 'recording' || phase === 'starting';
+  // Tap mode: recording runs on after a short press, and the next press ends it.
+  const [latched, setLatched] = useState(false);
+  const latchedRef = useRef(false);
+  const pressStart = useRef(0);
+  const stopTap = useRef(false);
+  const recordingNow = useRef(false);
+  recordingNow.current = recording;
+  const latch = (next: boolean) => {
+    latchedRef.current = next;
+    setLatched(next);
+  };
+
+  // Tap mode ends whenever recording does (sent, cancelled, failed or at the length limit).
+  useEffect(() => {
+    if (!recording && latchedRef.current) latch(false);
+  }, [recording]);
 
   // Text in the box (an @mention, or a message that failed to send) belongs in keyboard mode.
   useEffect(() => {
@@ -72,6 +91,11 @@ export function ChatComposer({
 
   const onGrant = (event: GestureResponderEvent) => {
     if (disabled) return;
+    if (latchedRef.current) {
+      stopTap.current = true;
+      return;
+    }
+    pressStart.current = Date.now();
     touchY.current = event.nativeEvent.pageY;
     cancelRef.current = false;
     setCancelling(false);
@@ -79,7 +103,7 @@ export function ChatComposer({
   };
 
   const onMove = (event: GestureResponderEvent) => {
-    if (!recording) return;
+    if (!recording || latchedRef.current) return;
     const away = touchY.current - event.nativeEvent.pageY > CANCEL_DISTANCE;
     if (away !== cancelRef.current) {
       cancelRef.current = away;
@@ -89,15 +113,24 @@ export function ChatComposer({
 
   const onEnd = () => {
     if (disabled) return;
-    void release();
+    if (stopTap.current) {
+      stopTap.current = false;
+      latch(false);
+      void release();
+    } else if (!cancelRef.current && Date.now() - pressStart.current < TAP_MS && recordingNow.current) {
+      latch(true);
+    } else {
+      void release();
+    }
   };
 
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   // While teammates work, talking or typing steers them; the square button stops them.
-  let barLabel = busy ? 'Hold to talk and steer' : 'Hold to talk';
+  let barLabel = busy ? 'Tap to talk and steer' : 'Tap to talk';
   if (disabled) barLabel = placeholder;
   else if (phase === 'transcribing') barLabel = 'Sending…';
   else if (cancelling) barLabel = 'Let go to cancel';
+  else if (latched) barLabel = `Tap to send  ${time}`;
   else if (recording) barLabel = `Let go to send  ${time}`;
 
   const stopButton = busy ? (
@@ -107,7 +140,12 @@ export function ChatComposer({
   ) : null;
 
   const shownNote: DictationNote =
-    recording && !cancelling ? { text: 'Listening… slide up to cancel', error: false } : note;
+    recording && !cancelling
+      ? {
+          text: latched ? 'Listening… tap again to send' : 'Listening… slide up to cancel',
+          error: false,
+        }
+      : note;
 
   return (
     <View style={styles.wrap}>
@@ -130,13 +168,19 @@ export function ChatComposer({
               onResponderMove={onMove}
               onResponderRelease={onEnd}
               onResponderTerminate={() => {
+                stopTap.current = false;
+                if (latchedRef.current) return;
                 cancelRef.current = true;
                 void release();
               }}
               accessible
               accessibilityRole="button"
-              accessibilityLabel="Hold to talk"
-              accessibilityHint="Hold while you speak, let go to send"
+              accessibilityLabel={latched ? 'Tap to send' : 'Tap to talk'}
+              accessibilityHint={
+                latched
+                  ? 'Sends what you said'
+                  : 'Tap, speak, then tap again to send. You can also hold while you speak.'
+              }
             >
               <MicIcon size={18} color={recording || cancelling ? colors.white : colors.ink} />
               <Text style={[styles.barText, (recording || cancelling) && { color: colors.white }]} numberOfLines={1}>
@@ -144,18 +188,31 @@ export function ChatComposer({
               </Text>
             </View>
             {stopButton}
-            <Pressable
-              style={styles.bubble}
-              onPress={() => {
-                setNote(null);
-                setMode('keyboard');
-                setTimeout(() => input.current?.focus(), 50);
-              }}
-              disabled={recording}
-              accessibilityLabel="Type instead"
-            >
-              <KeyboardIcon size={20} />
-            </Pressable>
+            {latched ? (
+              <Pressable
+                style={styles.bubble}
+                onPress={() => {
+                  latch(false);
+                  void dictation.cancel();
+                }}
+                accessibilityLabel="Cancel recording"
+              >
+                <CloseIcon size={20} />
+              </Pressable>
+            ) : (
+              <Pressable
+                style={styles.bubble}
+                onPress={() => {
+                  setNote(null);
+                  setMode('keyboard');
+                  setTimeout(() => input.current?.focus(), 50);
+                }}
+                disabled={recording}
+                accessibilityLabel="Type instead"
+              >
+                <KeyboardIcon size={20} />
+              </Pressable>
+            )}
           </>
         ) : (
           <>
