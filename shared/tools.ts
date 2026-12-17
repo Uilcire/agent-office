@@ -128,6 +128,7 @@ export const WRITING_PROMPT = `How to write:
 - Put the key word first in each sentence and bullet. Use numbers, dates and names rather than vague adjectives.
 - Lists have at most seven items; group longer ones under subheadings.
 - Use a table only to compare items on the same attributes, with at most three short columns and no sentences in cells. With more attributes, write a short block per item instead: a bold item name, then one bullet per attribute.
+- Format with Markdown so a reply scans at a glance: **bold** the key fact or decision, bullets for three or more parallel items, numbered steps for a sequence, and a short ## heading per part when a reply has two or more parts. Leave a one- or two-sentence reply unformatted.
 - In a file or report, start with a three to five line summary (the conclusion, why, and what the user needs to do), then sections in order of importance.`;
 
 /** Added to a teammate's instructions when the user reads on a phone. */

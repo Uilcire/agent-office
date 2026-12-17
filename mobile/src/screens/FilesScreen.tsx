@@ -2,7 +2,7 @@
 // their tools, and that the user can read, edit, add and delete. Mirrors the
 // web app's src/components/FilesView.tsx.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,7 +11,8 @@ import { normalizeFilePath, FILE_LIMITS, type FileEntry, type OfficeFile } from 
 import * as db from '../core/db';
 import { useFeedbackScreen } from '../feedback';
 import { Avatar } from '../ui/Face';
-import { BackIcon, FileIcon, PlusIcon, TrashIcon } from '../ui/Icons';
+import { BackIcon, ChevronRight, FileIcon, PlusIcon, TrashIcon } from '../ui/Icons';
+import { shouldFold, splitDoc } from '../../../shared/doc';
 import { Markdown } from '../ui/Markdown';
 import { Button, confirm, IconButton } from '../ui/controls';
 import { colors, fonts, LINE, ui } from '../ui/theme';
@@ -149,6 +150,7 @@ function FilePane({
   const [draftPath, setDraftPath] = useState('notes/untitled.md');
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     if (path === null) return;
@@ -246,10 +248,10 @@ function FilePane({
           accessibilityLabel="File content"
         />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 40 }}>
+        <ScrollView ref={scroller} contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 40 }}>
           {file ? (
             file.content.trim() ? (
-              <Markdown text={file.content} />
+              <DocView text={file.content} onJump={(y) => scroller.current?.scrollTo({ y, animated: true })} />
             ) : (
               <Text style={ui.muted}>This file is empty.</Text>
             )
@@ -260,7 +262,103 @@ function FilePane({
   );
 }
 
+/**
+ * A doc laid out for reading on a phone. A long file opens as its summary
+ * (everything before the first ## heading) with a list of its sections, and
+ * each section folds open on tap. Short files show in full.
+ */
+function DocView({ text, onJump }: { text: string; onJump: (y: number) => void }) {
+  const parts = useMemo(() => splitDoc(text), [text]);
+  const fold = shouldFold(text, parts);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const offsets = useRef<number[]>([]);
+  const allOpen = open.size === parts.sections.length;
+
+  if (!fold) return <Markdown text={text} />;
+
+  const toggle = (index: number) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+
+  return (
+    <View style={styles.doc}>
+      {parts.intro ? <Markdown text={parts.intro} /> : null}
+
+      <View style={styles.toc}>
+        <View style={styles.tocHead}>
+          <Text style={styles.tocTitle}>In this doc</Text>
+          <Pressable
+            hitSlop={6}
+            onPress={() => setOpen(allOpen ? new Set() : new Set(parts.sections.map((_, i) => i)))}
+            accessibilityRole="button"
+          >
+            <Text style={styles.tocAll}>{allOpen ? 'Collapse all' : 'Expand all'}</Text>
+          </Pressable>
+        </View>
+        {parts.sections.map((section, i) => (
+          <Pressable
+            key={i}
+            onPress={() => {
+              setOpen((current) => new Set(current).add(i));
+              setTimeout(() => onJump(Math.max(0, (offsets.current[i] ?? 0) - 8)), 60);
+            }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.tocItem} numberOfLines={2}>
+              {i + 1}. {section.title}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {parts.sections.map((section, i) => {
+        const shown = open.has(i);
+        return (
+          <View
+            key={i}
+            style={styles.section}
+            onLayout={(event) => {
+              offsets.current[i] = event.nativeEvent.layout.y;
+            }}
+          >
+            <Pressable
+              onPress={() => toggle(i)}
+              style={({ pressed }) => [styles.sectionHead, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: shown }}
+            >
+              <Text style={styles.sectionTitle}>{section.title}</Text>
+              <View style={{ transform: [{ rotate: shown ? '90deg' : '0deg' }] }}>
+                <ChevronRight size={18} color={colors.muted} />
+              </View>
+            </Pressable>
+            {shown && section.body ? (
+              <View style={styles.sectionBody}>
+                <Markdown text={section.body} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  doc: { gap: 14 },
+  toc: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.sand },
+  tocHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tocTitle: { fontFamily: fonts.label, fontSize: 13, color: colors.muted },
+  tocAll: { fontFamily: fonts.label, fontSize: 13, color: colors.accent },
+  tocItem: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.ink },
+  section: { borderTopWidth: LINE, borderTopColor: colors.border },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  sectionTitle: { flex: 1, fontFamily: fonts.labelBold, fontWeight: '700', fontSize: 17, lineHeight: 23, color: colors.ink },
+  sectionBody: { paddingBottom: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 12 },
   tools: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
   search: {

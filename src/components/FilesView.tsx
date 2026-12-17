@@ -3,6 +3,7 @@ import type { Bot } from "../../shared/types";
 import type { FileEntry, OfficeFile } from "../../shared/tools";
 import { api } from "../api";
 import { BotText } from "./ChatPane";
+import { shouldFold, splitDoc } from "../../shared/doc";
 import { Avatar } from "./Face";
 import { BackIcon, FileIcon, PencilIcon, PlusIcon, TrashIcon } from "./Icons";
 
@@ -301,7 +302,7 @@ function FilePane({
         ) : file ? (
           file.content.trim() ? (
             <article className="file-doc">
-              <BotText text={file.content} />
+              <DocView text={file.content} />
             </article>
           ) : (
             <p className="file-empty">This file is empty.</p>
@@ -311,5 +312,69 @@ function FilePane({
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * A doc laid out for reading. A long file opens as its summary (everything
+ * before the first ## heading), a list of its sections, and each section
+ * folded; short files show in full.
+ */
+function DocView({ text }: { text: string }) {
+  const parts = useMemo(() => splitDoc(text), [text]);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  useEffect(() => setOpen(new Set()), [text]);
+  if (!shouldFold(text, parts)) return <BotText text={text} />;
+
+  const allOpen = open.size === parts.sections.length;
+  const show = (index: number) => {
+    setOpen((current) => new Set(current).add(index));
+    requestAnimationFrame(() =>
+      document.getElementById(`doc-section-${index}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
+  return (
+    <>
+      {parts.intro && <BotText text={parts.intro} />}
+      <nav className="doc-toc" aria-label="In this doc">
+        <div className="doc-toc-head">
+          <span>In this doc</span>
+          <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set(parts.sections.map((_, i) => i)))}>
+            {allOpen ? "Collapse all" : "Expand all"}
+          </button>
+        </div>
+        <ol>
+          {parts.sections.map((section, i) => (
+            <li key={i}>
+              <button type="button" onClick={() => show(i)}>
+                {section.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {parts.sections.map((section, i) => (
+        <details
+          key={i}
+          id={`doc-section-${i}`}
+          className="doc-section"
+          open={open.has(i)}
+          onToggle={(event) => {
+            const isOpen = (event.currentTarget as HTMLDetailsElement).open;
+            setOpen((current) => {
+              if (current.has(i) === isOpen) return current;
+              const next = new Set(current);
+              if (isOpen) next.add(i);
+              else next.delete(i);
+              return next;
+            });
+          }}
+        >
+          <summary>{section.title}</summary>
+          {section.body && <BotText text={section.body} />}
+        </details>
+      ))}
+    </>
   );
 }
