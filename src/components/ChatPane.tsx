@@ -11,6 +11,7 @@ import { fileLinkTarget, filesMentioned } from "../../shared/tools";
 import { api } from "../api";
 import { useOpenFile } from "../fileLinks";
 import { FileIcon } from "./Icons";
+import { rehypeTableLabels } from "../markdownTables";
 
 const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
   stopped: "Stopped early",
@@ -44,8 +45,16 @@ export const BotText = memo(function BotText({ text }: { text: string }) {
     <div className="markdown">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeTableLabels]}
         urlTransform={keepFileLinks}
         components={{
+          // Tables sit in a box that measures its own width: when it is narrow,
+          // a wide table turns into one card per row (see .md-table in the CSS).
+          table: ({ node: _node, children, ...props }) => (
+            <div className="md-table">
+              <table {...props}>{children}</table>
+            </div>
+          ),
           a: ({ children, href }) => {
             const path = fileLinkTarget(href);
             if (path) {
