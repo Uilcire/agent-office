@@ -20,7 +20,12 @@ A teammate with no provider answers with a canned demo line, so the office and t
 
 ## How hiring works
 
-New teammates join by hiring. You hire by talking to Harper from HR, who has the first desk. Describe the role, what they should be able to do, what they may and may not have access to, and the expertise it needs. Harper asks a few questions, screens the candidate like HR would, and writes up a candidate file: a name, a job title, a resume (what they can do, their skills, their qualities, their access, and HR's screening note) and the brief they will work from. Ask for changes until it fits, shuffle or pick their character if you like, then press Hire on the card. Nobody is hired until you press it. The new teammate works from the brief and the resume, and starts with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
+New teammates join by hiring. You hire by talking to Harper from HR, who has the first desk. Say who you need in a sentence or two. Harper does not interview you first: the reply already carries candidates, and where your request left something open, each candidate makes a different choice, so picking one answers the question. Harper may add a closing offer ("if you want a gentler tone, say so"), which you can ignore.
+
+- **One teammate:** Harper proposes two or three alternatives. Each card shows what sets that candidate apart, and opens to the full file: a resume (what they can do, their skills, their qualities, their access, and HR's screening note) and the brief they will work from. Press Hire on the one you want.
+- **A team:** describe a project, or ask for a team, and Harper proposes the people who would work on it together, with a Verifier to check the work. "Hire all" hires everyone and puts them in a task force named for the project. You can also hire them one at a time; the task force is made when the second one joins.
+
+Ask for changes until it fits; only Harper's newest proposal can be hired. Nobody is hired until you press a Hire button. New teammates start with the same AI provider and model as Harper. Harper needs an AI provider; without one, "fill in the hiring form yourself" still works.
 
 The hiring chat is kept in the browser, not on the server, and is cleared once you hire.
 
@@ -43,7 +48,7 @@ The microphone next to the chat input turns speech into text. Tap it, talk, tap 
 | --- | --- |
 | `src/` | The web app (React): the office floor, chat, forms, settings |
 | `src/components/Face.tsx` | A teammate's avatar, drawn from the vector heads in `shared/faces.ts` |
-| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), the HR interviewer (`hr.ts`) |
+| `worker/` | The server: API routes (`index.ts`), database (`db.ts`), calls to providers (`llm.ts`), what each bot is told (`conversation.ts`), HR, who proposes candidates and teams (`hr.ts`) |
 | `shared/types.ts` | Types and constants used by both sides, and by the phone app |
 | `shared/speech.ts` | Dictation: which speech-to-text APIs exist and which saved provider each one uses |
 | `mobile/` | The iPhone app for Expo Go: the same office, with the server's job done on the phone |

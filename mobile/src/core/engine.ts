@@ -38,7 +38,7 @@ import {
   type AskFloor,
 } from './conversation';
 import * as db from './db';
-import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from './hr';
+import { HR_LOST_NOTE, hrSystemPrompt, parseResume, readHrReply } from './hr';
 import { uuid } from './id';
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
 import { PHONE_PROMPT, WRITING_PROMPT } from '../../../shared/tools';
@@ -443,6 +443,10 @@ export async function sendToHr(request: HrRequest, signal: AbortSignal, onEvent:
     return { turns, provider, model, officeName: settings.officeName, bots: office.bots };
   });
   try {
+    const reader = readHrReply({
+      onText: (delta) => onEvent({ type: 'delta', text: delta }),
+      onCandidate: (candidate) => onEvent({ type: 'candidate', candidate }),
+    });
     const result = await streamCompletion({
       provider,
       model,
@@ -450,14 +454,15 @@ export async function sendToHr(request: HrRequest, signal: AbortSignal, onEvent:
       system: hrSystemPrompt(officeName, bots),
       turns,
       signal,
-      onText: hideCandidate((delta) => onEvent({ type: 'delta', text: delta })),
+      onText: reader.push,
     });
-    const reply = splitReply(result.text);
-    if (reply.candidate) onEvent({ type: 'candidate', candidate: reply.candidate });
+    const reply = reader.end();
+    if (reply.team) onEvent({ type: 'team', name: reply.team });
     const lost = reply.broken && result.note !== 'stopped';
     onEvent({
       type: 'done',
-      text: lost ? `${reply.text}\n\n(The profile did not come through in one piece. Ask me to write it up again.)`.trim() : reply.text,
+      text: reply.text,
+      closing: lost ? `${reply.closing}\n\n${HR_LOST_NOTE}`.trim() : reply.closing,
       note: result.note,
     });
   } catch (err) {

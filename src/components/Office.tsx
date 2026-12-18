@@ -32,7 +32,7 @@ function TeamCard({
   const last = bot.lastMessage
     ? `${bot.lastMessage.sender === "user" ? "You: " : ""}${bot.lastMessage.content}`
     : isHr
-      ? "Tell me about the teammate you need and I will screen a candidate."
+      ? "Tell me who you need and I will bring you candidates, or a whole team."
       : "No messages yet. Say hello!";
   return (
     <button

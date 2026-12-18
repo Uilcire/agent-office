@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { HR_CHAT_ID, type AvatarConfig, type Bot, type BotInput, type Candidate, type RoomInput } from "../shared/types";
+import { HR_CHAT_ID, type Bot, type BotInput, type RoomInput } from "../shared/types";
 import { BotForm } from "./components/BotForm";
 import { ChatList } from "./components/ChatList";
 import { ChatPane, type OpenChat } from "./components/ChatPane";
@@ -70,7 +70,7 @@ export function App() {
 
   const { view } = route;
   const { bots, rooms, setOpenChat } = office;
-  const hr = useHr(office.providers, bots);
+  const hr = useHr(office);
   // Only Office and Chats open chats; in Files the address holds a file's path.
   const chatCapable = view === "office" || view === "chats";
   const routeChatId = chatCapable ? route.chatId : null;
@@ -131,20 +131,20 @@ export function App() {
   const openFile = (path: string) => navigate("files", path);
   const selectedId = openId ?? (hrOpen ? HR_CHAT_ID : null);
 
-  /** Hire the candidate HR wrote up. They start with the same provider and model as HR. */
-  const hireCandidate = async (candidate: Candidate, avatar: AvatarConfig) => {
-    const bot = await office.hire({
-      name: candidate.name,
-      role: candidate.role,
-      personality: candidate.personality,
-      resume: candidate.resume,
-      avatar,
-      providerId: hr.brain.providerId,
-      model: hr.brain.model.trim(),
-      effort: "low",
-    });
+  /** Hire one of HR's candidates. An alternative ends the hiring chat; a team member stays on their card until the team is done. */
+  const hireCandidate = async (messageId: string, index: number) => {
+    const hired = await hr.hire(messageId, index);
+    if (hired.team) return;
     hr.reset();
-    navigate(chatView, bot.id);
+    navigate(chatView, hired.botId);
+  };
+
+  /** Hire the whole team HR proposed and open the task force made for them. */
+  const hireTeam = async (messageId: string) => {
+    const roomId = await hr.hireTeam(messageId);
+    if (!roomId) return;
+    hr.reset();
+    navigate(chatView, roomId);
   };
 
   const dialogBot = dialog && (dialog.kind === "edit-bot" || dialog.kind === "delete-bot") ? bots.find((bot) => bot.id === dialog.id) : undefined;
@@ -299,6 +299,8 @@ export function App() {
             providers={office.providers}
             docked={view === "office"}
             onHire={hireCandidate}
+            onHireTeam={hireTeam}
+            onOpenChat={openChat}
             onUseForm={() => setDialog({ kind: "hire" })}
             onClose={() => navigate(view)}
             onOpenSettings={() => navigate("settings")}
