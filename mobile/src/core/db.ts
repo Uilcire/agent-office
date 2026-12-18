@@ -409,8 +409,26 @@ export async function deleteRoom(id: string): Promise<void> {
 
 // ---------- everything the screens need on load ----------
 
+/**
+ * One-time reset Eric asked for on 2026-12-18: let every hired teammate go so he can test hiring
+ * from a clean office. Runs once per phone (remembered in settings). Harper, providers, rooms and files stay.
+ */
+const TEAM_RESET_KEY = 'team-reset-2026-12-18';
+
+async function resetTeamOnce(db: SQLiteDatabase): Promise<void> {
+  if ((await getStored(TEAM_RESET_KEY)) !== null) return;
+  const bots = await db.getAllAsync<{ id: string }>('SELECT id FROM bots');
+  await db.withTransactionAsync(async () => {
+    for (const { id } of bots) await db.runAsync('DELETE FROM messages WHERE chat_id = ?', id);
+    await db.runAsync('DELETE FROM room_members');
+    await db.runAsync('DELETE FROM bots');
+  });
+  await setStored(TEAM_RESET_KEY, String(Date.now()));
+}
+
 export async function loadOffice(): Promise<{ bots: Bot[]; rooms: Room[] }> {
   const db = await database();
+  await resetTeamOnce(db);
   const botRows = await db.getAllAsync<BotRow>('SELECT * FROM bots ORDER BY created_at ASC');
   const roomRows = await db.getAllAsync<RoomRow>('SELECT * FROM rooms ORDER BY created_at ASC');
   const memberRows = await db.getAllAsync<MemberRow>('SELECT room_id, bot_id FROM room_members ORDER BY seat ASC');
