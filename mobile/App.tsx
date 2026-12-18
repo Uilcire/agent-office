@@ -18,7 +18,9 @@ import { ChatScreen, type OpenChat } from './src/screens/ChatScreen';
 import { FilesScreen } from './src/screens/FilesScreen';
 import { HrScreen } from './src/screens/HrScreen';
 import { OfficeScreen } from './src/screens/OfficeScreen';
+import { RoleScreen } from './src/screens/RoleScreen';
 import { RoomForm } from './src/screens/RoomForm';
+import { roleKindOf } from '../shared/roles';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useOffice } from './src/store';
 import { Button, confirm } from './src/ui/controls';
@@ -48,6 +50,8 @@ function Main() {
   const [fileRequest, setFileRequest] = useState<{ path: string; at: number } | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  /** The teammate whose role screen is open on top of their chat. */
+  const [roleOpen, setRoleOpen] = useState<string | null>(null);
 
   const { bots, rooms, setOpenChat } = office;
 
@@ -61,6 +65,11 @@ function Main() {
     open = { kind: 'room', room: openRoom, members };
   }
   const openId = open ? chatId : null;
+
+  // A role screen belongs to the chat it was opened from.
+  useEffect(() => {
+    if (roleOpen && roleOpen !== openId) setRoleOpen(null);
+  }, [openId, roleOpen]);
 
   useEffect(() => {
     setOpenChat(openId);
@@ -191,6 +200,20 @@ function Main() {
           onOpenSettings={() => {
             setChatId(null);
             setTab('settings');
+          }}
+          onOpenRole={open.kind === 'dm' ? () => setRoleOpen(open.bot.id) : undefined}
+        />
+      )}
+      {open?.kind === 'dm' && openId && roleOpen === openId && roleKindOf(open.bot.role) && (
+        <RoleScreen
+          bot={open.bot}
+          kind={roleKindOf(open.bot.role)!}
+          busy={office.streaming[openId] !== undefined}
+          refreshKey={`${office.messages[openId]?.length ?? 0}:${office.streaming[openId] ? 1 : 0}`}
+          onBack={() => setRoleOpen(null)}
+          onSend={(content) => {
+            setRoleOpen(null);
+            void office.send(openId, content);
           }}
         />
       )}

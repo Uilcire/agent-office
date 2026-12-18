@@ -33,6 +33,8 @@ import { FileIcon } from '../ui/Icons';
 import { ChatComposer } from '../ui/ChatComposer';
 import { RoomScene } from '../ui/RoomScene';
 import { colors, fonts, LINE, ui } from '../ui/theme';
+import { roleKindOf } from '../../../shared/roles';
+import { RoleBar } from './RoleScreen';
 
 const NOTE_LABELS: Record<NonNullable<Message['note']>, string> = {
   stopped: 'Stopped early',
@@ -178,6 +180,7 @@ export function ChatScreen({
   onEdit,
   onClear,
   onOpenSettings,
+  onOpenRole,
 }: {
   chat: OpenChat;
   /** Everyone in the office, to put names and faces on room messages. */
@@ -193,6 +196,8 @@ export function ChatScreen({
   onEdit: () => void;
   onClear: () => void;
   onOpenSettings: () => void;
+  /** Opens the teammate's role screen; only for a teammate whose job has one. */
+  onOpenRole?: () => void;
 }) {
   const isRoom = chat.kind === 'room';
   useFeedbackScreen(isRoom ? 'Task force chat' : 'Teammate chat');
@@ -378,6 +383,9 @@ export function ChatScreen({
         </Pressable>
       </View>
 
+      {!isRoom && onOpenRole && roleKindOf(chat.bot.role) && (
+        <RoleBar bot={chat.bot} kind={roleKindOf(chat.bot.role)!} onPress={onOpenRole} />
+      )}
       {isRoom && sceneShown && (
         <View style={styles.stage}>
           <RoomScene members={members} speakingId={turn?.authorId ?? null} onPick={mention} />
