@@ -2,6 +2,7 @@
 // conversation so far from its own point of view.
 
 import type { Bot, Message, Resume, Room } from "../shared/types";
+import { boardPrompt } from "../shared/roles";
 import type { ChatTurn } from "./llm";
 
 /** What a bot replies in a room when it has nothing to add. Never shown to the user. */
@@ -24,6 +25,7 @@ function identity(bot: Bot, officeName: string): string {
   return [
     `You are ${bot.name}, the ${bot.role} at "${officeName}", a small virtual office where one person (the user) works alongside AI teammates. Each teammate has their own desk, job and personality.`,
     `Your personality and how you work, as the user described it when they hired you:\n${personality}`,
+    boardPrompt(bot),
     bot.resume ? `Your resume, which HR wrote from what the user asked for when hiring you:\n${resumeText(bot.resume)}` : "",
   ]
     .filter(Boolean)

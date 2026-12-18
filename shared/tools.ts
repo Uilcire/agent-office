@@ -6,6 +6,8 @@
 // Keenable's keyless public tier (rate limited per IP address), and pages are
 // fetched directly by whoever runs the tool.
 
+import { checkBoardFile } from "./roles";
+
 export interface FileEntry {
   path: string;
   size: number;
@@ -224,6 +226,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         if (args.content.length > FILE_LIMITS.content) {
           throw new ToolInputError(`The file is longer than ${FILE_LIMITS.content} characters. Split it into several files.`);
         }
+        if (path.startsWith("boards/")) checkBoardFile(args.content);
         const existed = (await ctx.files.read(path)) !== null;
         await ctx.files.write(path, args.content, ctx.authorId);
         return { content: `${existed ? "Updated" : "Created"} ${path} (${args.content.length} characters).`, isError: false };

@@ -7,6 +7,8 @@ import { isNotice, type ChatEntry, type Turn } from "../store";
 import { ChatComposer } from "./ChatComposer";
 import { BackIcon, BroomIcon, CloseIcon, PencilIcon, PlayIcon } from "./Icons";
 import { RoomScene } from "./RoomScene";
+import { RoleBar, RoleScreen } from "./RoleScreen";
+import { roleKindOf } from "../../shared/roles";
 import { fileLinkTarget, filesMentioned } from "../../shared/tools";
 import { api } from "../api";
 import { useOpenFile } from "../fileLinks";
@@ -191,6 +193,8 @@ export function ChatPane({
 }) {
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<string[]>([]);
+  /** The chat whose teammate's role screen is showing in place of the chat. */
+  const [roleFor, setRoleFor] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -274,6 +278,25 @@ export function ChatPane({
       ? "Message the task force, or @name"
       : `Message ${title}`;
 
+  const roleKind = isRoom ? null : roleKindOf(chat.bot.role);
+  if (!isRoom && roleKind && roleFor === chatId) {
+    return (
+      <section className={`chat${docked ? " is-docked" : ""}`} aria-label={`${title}'s workspace`}>
+        <RoleScreen
+          bot={chat.bot}
+          kind={roleKind}
+          busy={turn !== undefined}
+          refreshKey={`${entries?.length ?? 0}:${turn ? 1 : 0}`}
+          onBack={() => setRoleFor(null)}
+          onSend={(content) => {
+            setRoleFor(null);
+            void onSend(content);
+          }}
+        />
+      </section>
+    );
+  }
+
   return (
     <section className={`chat${docked ? " is-docked" : ""}${isRoom ? " is-room" : ""}`} aria-label={`Chat: ${title}`}>
       <header className="chat-header">
@@ -302,6 +325,8 @@ export function ChatPane({
           <CloseIcon size={19} />
         </button>
       </header>
+
+      {!isRoom && roleKind && <RoleBar bot={chat.bot} kind={roleKind} onOpen={() => setRoleFor(chatId)} />}
 
       {isRoom && (
         <div className="chat-stage">

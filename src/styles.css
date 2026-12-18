@@ -3209,3 +3209,36 @@ button.seat:hover {
 .doc-section > .markdown {
   padding-bottom: 12px;
 }
+
+/* ---------- role workspaces (src/components/RoleScreen.tsx) ---------- */
+
+.role-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  padding: 10px 20px;
+  font: 700 14px/1.2 var(--font, inherit);
+  cursor: pointer;
+  text-align: left;
+}
+
+.role-bar:hover {
+  filter: brightness(0.96);
+}
+
+.role-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.role-screen button:focus-visible,
+.role-screen input:focus-visible {
+  outline: 2px solid #4552d6;
+  outline-offset: 2px;
+}
