@@ -133,6 +133,7 @@ export function SettingsScreen({
   onAddProvider,
   onUpdateProvider,
   onRemoveProvider,
+  onRemoveBot,
   onSaveOfficeName,
 }: {
   settings: Settings;
@@ -141,6 +142,7 @@ export function SettingsScreen({
   onAddProvider: (input: ProviderInput) => Promise<unknown>;
   onUpdateProvider: (id: string, input: ProviderInput) => Promise<void>;
   onRemoveProvider: (id: string) => Promise<void>;
+  onRemoveBot: (id: string) => Promise<void>;
   onSaveOfficeName: (name: string) => Promise<void>;
 }) {
   useFeedbackScreen('Settings');
@@ -166,6 +168,31 @@ export function SettingsScreen({
     } finally {
       setNameBusy(false);
     }
+  };
+
+  const [clearBusy, setClearBusy] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const [clearNotice, setClearNotice] = useState<string | null>(null);
+
+  /** Let every hired teammate go at once, for a fresh start while testing. Harper (HR) stays. */
+  const letEveryoneGo = () => {
+    const count = bots.length;
+    confirm(
+      `Let all ${count} teammate${count === 1 ? '' : 's'} go?`,
+      'Their one-to-one chats are deleted and their seats in rooms are emptied. Harper (HR), your providers, rooms and files stay. This cannot be undone.',
+      'Let everyone go',
+      () => {
+        setClearBusy(true);
+        setClearError(null);
+        setClearNotice(null);
+        (async () => {
+          for (const bot of bots) await onRemoveBot(bot.id);
+          setClearNotice(`Let ${count} teammate${count === 1 ? '' : 's'} go.`);
+        })()
+          .catch((err) => setClearError(message(err)))
+          .finally(() => setClearBusy(false));
+      },
+    );
   };
 
   const usedBy = (provider: Provider) => bots.filter((bot) => bot.providerId === provider.id).length;
@@ -248,6 +275,24 @@ export function SettingsScreen({
           />
           {nameError && <Text style={ui.error}>{nameError}</Text>}
           {nameNotice && <Text style={ui.notice}>{nameNotice}</Text>}
+        </View>
+
+        <View style={ui.card}>
+          <Text style={ui.h2}>Team</Text>
+          <Text style={ui.muted}>
+            {bots.length === 0
+              ? 'No teammates hired. Talk to Harper to hire someone.'
+              : `${bots.length} teammate${bots.length === 1 ? '' : 's'} hired. Clear them all for a fresh start; Harper stays.`}
+          </Text>
+          <Button
+            kind="danger"
+            label={clearBusy ? 'Letting go…' : 'Let everyone go'}
+            disabled={bots.length === 0 || clearBusy}
+            onPress={letEveryoneGo}
+            style={styles.start}
+          />
+          {clearError && <Text style={ui.error}>{clearError}</Text>}
+          {clearNotice && <Text style={ui.notice}>{clearNotice}</Text>}
         </View>
 
         <View style={ui.card}>
