@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AvatarConfig, Bot, BotInput, Candidate, RoomInput } from '../shared/types';
+import type { Bot, BotInput, RoomInput } from '../shared/types';
 import { FeedbackProvider, useFeedback } from './src/feedback';
 import { useHr } from './src/hr';
 import { BotForm } from './src/screens/BotForm';
@@ -41,7 +41,7 @@ const TABS: { tab: Tab; label: string; icon: typeof OfficeIcon }[] = [
 
 function Main() {
   const office = useOffice();
-  const hr = useHr(office.providers, office.bots);
+  const hr = useHr(office);
   const [hrOpen, setHrOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const { openFeedback, setScreen } = useFeedback();
@@ -142,21 +142,21 @@ function Main() {
 
   /** Hiring starts with a chat with Harper from HR, who screens a candidate for the user to confirm. */
   const hire = () => setHrOpen(true);
-  /** Hire the candidate HR wrote up. They start with the same provider and model as HR. */
-  const hireCandidate = async (candidate: Candidate, avatar: AvatarConfig) => {
-    const bot = await office.hire({
-      name: candidate.name,
-      role: candidate.role,
-      personality: candidate.personality,
-      resume: candidate.resume,
-      avatar,
-      providerId: hr.brain.providerId,
-      model: hr.brain.model.trim(),
-      effort: 'low',
-    });
+  /** Hire one of HR's candidates. An alternative ends the hiring chat; a team member stays on their card until the team is done. */
+  const hireCandidate = async (messageId: string, index: number) => {
+    const hired = await hr.hire(messageId, index);
+    if (hired.team) return;
     hr.reset();
     setHrOpen(false);
-    setChatId(bot.id);
+    setChatId(hired.botId);
+  };
+  /** Hire the whole team HR proposed and open the task force made for them. */
+  const hireTeam = async (messageId: string) => {
+    const roomId = await hr.hireTeam(messageId);
+    if (!roomId) return;
+    hr.reset();
+    setHrOpen(false);
+    setChatId(roomId);
   };
   const newRoom = () => setDialog({ kind: 'new-room' });
   const openFile = (path: string) => {
@@ -176,6 +176,8 @@ function Main() {
           hr={hr}
           providers={office.providers}
           onHireCandidate={hireCandidate}
+          onHireTeam={hireTeam}
+          onOpenChat={setChatId}
           onUseForm={() => setDialog({ kind: 'hire' })}
           onClose={() => setHrOpen(false)}
           onOpenSettings={() => {

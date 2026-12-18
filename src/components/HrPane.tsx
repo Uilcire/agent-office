@@ -14,7 +14,7 @@ import {
   type Resume,
 } from "../../shared/types";
 import { ApiError, api } from "../api";
-import { HR_AVATAR, type Hr, type HrBrain, type HrMessage } from "../hr";
+import { HR_AVATAR, type Hr, type HrBrain, type HrMessage, type HrSaid } from "../hr";
 import { Avatar, characterName } from "./Face";
 import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { ChatComposer } from "./ChatComposer";
@@ -24,7 +24,7 @@ import { BackIcon, BroomIcon, CloseIcon, DiceIcon } from "./Icons";
 const STARTERS = [
   "A blunt editor for my essays",
   "Someone who helps me debug Python",
-  "A patient Spanish tutor for a beginner",
+  "A team to build an iPhone habit tracker",
 ];
 
 function HrText({ text }: { text: string }) {
@@ -35,21 +35,22 @@ function HrText({ text }: { text: string }) {
   );
 }
 
-function HrRow({ text, children }: { text: string | null; children?: React.ReactNode }) {
-  if (text === "" && !children) {
-    return (
-      <div className="typing-row" role="status">
-        <span className="typing-bubble px" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        {HR_NAME} is working…
-      </div>
-    );
-  }
+function TypingRow({ label }: { label: string }) {
   return (
-    <div className="msg msg-bot">
+    <div className="typing-row" role="status">
+      <span className="typing-bubble px" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      {label}
+    </div>
+  );
+}
+
+function HrRow({ text, id, children }: { text: string | null; id?: string; children?: React.ReactNode }) {
+  return (
+    <div className="msg msg-bot" data-message={id}>
       <Avatar config={HR_AVATAR} size={34} />
       <div className="msg-body">
         {text && (
@@ -97,26 +98,35 @@ export function ResumeSections({ resume }: { resume: Resume }) {
   );
 }
 
-/** The candidate HR proposes, with the button that hires them. */
+/** A candidate HR proposes, with the button that hires them. */
 function ResumeCard({
   candidate,
   avatar,
-  brainLabel,
+  tag,
+  folded,
+  hired,
   disabled,
   onShuffle,
   onLook,
   onHire,
+  onOpen,
 }: {
   candidate: Candidate;
   avatar: AvatarConfig;
-  /** What the new teammate will think with, e.g. "Claude · Opus 5.5". */
-  brainLabel: string;
+  /** The small label above the name, such as "Option 2 of 3". */
+  tag: string;
+  /** True when the card sits beside others: the full file then starts folded away. */
+  folded: boolean;
+  /** True once this candidate has been hired. */
+  hired: boolean;
   /** True while HR is writing, when hiring has to wait. */
   disabled: boolean;
   onShuffle: () => void;
   /** Set a look picked by hand. */
   onLook: (look: AvatarConfig) => void;
   onHire: () => Promise<void>;
+  /** Open the chat with this candidate once they are hired. */
+  onOpen: () => void;
 }) {
   const [hiring, setHiring] = useState(false);
   const [styling, setStyling] = useState(false);
@@ -130,28 +140,41 @@ function ResumeCard({
       await onHire();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not hire. Try again.");
-      setHiring(false);
     }
+    // The card is still there after a hire when the candidate is one of a team.
+    setHiring(false);
   };
 
+  const file = (
+    <>
+      <ResumeSections resume={{ ...candidate.resume, summary: "" }} />
+      <details className="resume-brief">
+        <summary>The brief {candidate.name} will work from</summary>
+        <p>{candidate.personality}</p>
+      </details>
+    </>
+  );
+
   return (
-    <article className="resume" aria-label={`Candidate file: ${candidate.name}, ${candidate.role}`}>
+    <article className={`resume${hired ? " is-hired" : ""}`} aria-label={`Candidate file: ${candidate.name}, ${candidate.role}`}>
       <header className="resume-head">
         <div className="resume-face">
-          <Avatar config={avatar} size={66} />
-          <button type="button" className="icon-btn px" onClick={onShuffle} aria-label="Shuffle their look" title="Shuffle look">
-            <DiceIcon size={16} />
-          </button>
+          <Avatar config={avatar} size={folded ? 52 : 66} />
+          {!hired && (
+            <button type="button" className="icon-btn px" onClick={onShuffle} aria-label="Shuffle their look" title="Shuffle look">
+              <DiceIcon size={16} />
+            </button>
+          )}
         </div>
         <div className="resume-title">
-          <span className="resume-tag">Candidate</span>
+          <span className="resume-tag">{tag}</span>
           <strong>{candidate.name}</strong>
-          <span>
-            {candidate.role} · {characterName(avatar)}
-          </span>
-          <button type="button" className="link-btn" onClick={() => setStyling(true)}>
-            Customise their look
-          </button>
+          <span>{folded ? candidate.role : `${candidate.role} · ${characterName(avatar)}`}</span>
+          {!hired && !folded && (
+            <button type="button" className="link-btn" onClick={() => setStyling(true)}>
+              Customise their look
+            </button>
+          )}
         </div>
       </header>
       {styling && (
@@ -166,25 +189,108 @@ function ResumeCard({
           onClose={() => setStyling(false)}
         />
       )}
-      <ResumeSections resume={candidate.resume} />
-      <details className="resume-brief">
-        <summary>The brief {candidate.name} will work from</summary>
-        <p>{candidate.personality}</p>
-      </details>
+      {candidate.angle && <p className="resume-angle">{candidate.angle}</p>}
+      {candidate.resume.summary && <p className="resume-summary">{candidate.resume.summary}</p>}
+      {folded ? (
+        <details className="resume-more">
+          <summary>See {candidate.name}'s full file</summary>
+          {!hired && (
+            <button type="button" className="link-btn" onClick={() => setStyling(true)}>
+              Customise their look
+            </button>
+          )}
+          {file}
+        </details>
+      ) : (
+        file
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
       <footer className="resume-foot">
-        <button type="button" className="btn btn-primary" onClick={() => void hire()} disabled={hiring || disabled}>
-          {hiring ? "Hiring…" : `Hire ${candidate.name}`}
-        </button>
-        <span className="resume-hint">
-          Thinks with {brainLabel}. Want changes? Tell {HR_NAME}.
-        </span>
+        {hired ? (
+          <>
+            <span className="resume-hired">Hired</span>
+            <button type="button" className="btn" onClick={onOpen}>
+              Chat with {candidate.name}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-primary" onClick={() => void hire()} disabled={hiring || disabled}>
+            {hiring ? "Hiring…" : `Hire ${candidate.name}`}
+          </button>
+        )}
       </footer>
     </article>
+  );
+}
+
+/** Under a team's cards: hire everyone at once, then open their task force. */
+function TeamBar({
+  name,
+  size,
+  left,
+  ready,
+  disabled,
+  onHireTeam,
+  onOpen,
+}: {
+  /** The task force's name. */
+  name: string;
+  size: number;
+  /** How many of the team are not hired yet. */
+  left: number;
+  /** True once the task force exists. */
+  ready: boolean;
+  disabled: boolean;
+  onHireTeam: () => Promise<void>;
+  onOpen: () => void;
+}) {
+  const [hiring, setHiring] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const hire = async () => {
+    if (hiring) return;
+    setHiring(true);
+    setError(null);
+    try {
+      await onHireTeam();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not hire everyone. Try again.");
+    }
+    setHiring(false);
+  };
+
+  return (
+    <div className="team-bar">
+      <div className="team-bar-text">
+        <strong>{name}</strong>
+        <span>
+          {left === 0
+            ? "Everyone is hired and in this task force."
+            : ready
+              ? `${size - left} of ${size} hired and in this task force.`
+              : `A team of ${size}. Hiring them puts them in a task force together.`}
+        </span>
+        {error && (
+          <span className="form-error" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      {left > 0 && (
+        <button type="button" className="btn btn-primary" onClick={() => void hire()} disabled={hiring || disabled}>
+          {hiring ? "Hiring…" : left === size ? `Hire all ${size}` : `Hire the other ${left}`}
+        </button>
+      )}
+      {ready && (
+        <button type="button" className={left === 0 ? "btn btn-primary" : "btn"} onClick={onOpen}>
+          Open task force
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -318,6 +424,8 @@ export function HrPane({
   providers,
   docked,
   onHire,
+  onHireTeam,
+  onOpenChat,
   onUseForm,
   onClose,
   onOpenSettings,
@@ -326,7 +434,12 @@ export function HrPane({
   providers: Provider[];
   /** True when the pane sits beside the office floor rather than filling the view. */
   docked: boolean;
-  onHire: (candidate: Candidate, avatar: AvatarConfig) => Promise<void>;
+  /** Hire one candidate from a message. */
+  onHire: (messageId: string, index: number) => Promise<void>;
+  /** Hire everyone in the team a message proposes. */
+  onHireTeam: (messageId: string) => Promise<void>;
+  /** Open the chat with a teammate or a task force. */
+  onOpenChat: (chatId: string) => void;
   /** Open the form for hiring by hand instead. */
   onUseForm: () => void;
   onClose: () => void;
@@ -343,8 +456,8 @@ export function HrPane({
   const canChat = provider !== null && brain.model.trim() !== "";
   const modelLabel = CLAUDE_MODELS.find((m) => m.id === brain.model)?.label.replace("Claude ", "") ?? brain.model;
   const brainLabel = provider ? `${provider.name} · ${modelLabel}` : "";
-  // Only the newest profile can be hired; HR replaces it when the user asks for changes.
-  const newest = [...messages].reverse().find((message) => message.candidate)?.id ?? null;
+  // Only the newest proposal can be hired; HR replaces it when the user asks for changes.
+  const newest = [...messages].reverse().find((message) => message.options.length > 0)?.id ?? null;
 
   // Follow new text while the reader is at the bottom; leave them alone if they scrolled up.
   useLayoutEffect(() => {
@@ -352,6 +465,20 @@ export function HrPane({
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, reply, error]);
 
+
+  // A finished proposal is read from its top: show its first card, not the end of its last one.
+  const last = messages[messages.length - 1];
+  const proposalId = last && last.options.length > 1 ? last.id : null;
+  const shown = useRef(proposalId);
+  useLayoutEffect(() => {
+    if (!proposalId || shown.current === proposalId) return;
+    shown.current = proposalId;
+    const el = scroller.current;
+    const row = el?.querySelector<HTMLElement>(`[data-message="${proposalId}"]`);
+    if (!el || !row) return;
+    stickToBottom.current = false;
+    el.scrollTop = row.offsetTop - el.offsetTop - 8;
+  }, [proposalId]);
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
@@ -373,33 +500,78 @@ export function HrPane({
         </div>
       );
     }
-    const { candidate, avatar } = message;
     return (
-      <HrRow key={message.id} text={message.content || null}>
-        {candidate &&
-          avatar &&
-          (message.id === newest ? (
-            <ResumeCard
-              candidate={candidate}
-              avatar={avatar}
-              brainLabel={brainLabel}
-              disabled={busy || !canChat}
-              onShuffle={() => hr.shuffleLook(message.id)}
-              onLook={(look) => hr.setLook(message.id, look)}
-              onHire={() => onHire(candidate, avatar)}
-            />
-          ) : (
-            <p className="resume-old">
-              Earlier draft: {candidate.name}, {candidate.role}
-            </p>
-          ))}
+      <HrRow key={message.id} id={message.id} text={message.content || null}>
+        {message.id === newest || message.options.length === 0 ? (
+          said(message, message)
+        ) : (
+          <>
+            <p className="resume-old">Earlier proposal: {message.options.map(({ candidate }) => `${candidate.name}, ${candidate.role}`).join(" · ")}</p>
+            {message.closing && (
+              <div className="msg-bubble">
+                <HrText text={message.closing} />
+              </div>
+            )}
+          </>
+        )}
         {message.note === "stopped" && <div className="msg-meta">Stopped early</div>}
         {message.note === "truncated" && <div className="msg-meta">Cut off at the length limit</div>}
       </HrRow>
     );
   };
 
-  const placeholder = canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`;
+  /** The candidates in a message, the bar that hires a whole team, and the closing text. `message` is null while HR is still writing. */
+  const said = (part: HrSaid, message: HrMessage | null) => {
+    const { options, team } = part;
+    const several = options.length > 1;
+    const left = options.filter((option) => !option.hiredId).length;
+    return (
+      <>
+        {options.length > 0 && (
+          <div className="resume-list">
+            {options.map((option, index) => (
+              <ResumeCard
+                key={index}
+                candidate={option.candidate}
+                avatar={option.avatar}
+                tag={team !== null ? "On the team" : several ? `Option ${index + 1} of ${options.length}` : "Candidate"}
+                folded={several || (message === null && team !== null)}
+                hired={option.hiredId !== null}
+                disabled={busy || !canChat || message === null}
+                onShuffle={() => message && hr.shuffleLook(message.id, index)}
+                onLook={(look) => message && hr.setLook(message.id, index, look)}
+                onHire={() => (message ? onHire(message.id, index) : Promise.resolve())}
+                onOpen={() => option.hiredId && onOpenChat(option.hiredId)}
+              />
+            ))}
+          </div>
+        )}
+        {message && team !== null && (
+          <TeamBar
+            name={team}
+            size={options.length}
+            left={left}
+            ready={message.roomId !== null}
+            disabled={busy || !canChat}
+            onHireTeam={() => onHireTeam(message.id)}
+            onOpen={() => message.roomId && onOpenChat(message.roomId)}
+          />
+        )}
+        {part.closing && (
+          <div className="msg-bubble">
+            <HrText text={part.closing} />
+          </div>
+        )}
+        {message && options.length > 0 && left > 0 && (
+          <p className="resume-hint">
+            New hires think with {brainLabel}. Want someone different? Tell {HR_NAME} what to change.
+          </p>
+        )}
+      </>
+    );
+  };
+
+  const placeholder = canChat ? (messages.length > 0 ? `Tell ${HR_NAME} what to change` : `Tell ${HR_NAME} who you need`) : `${HR_NAME} needs an AI provider first`;
 
   return (
     <section className={`chat chat-hr${docked ? " is-docked" : ""}`} aria-label={`Hiring chat with ${HR_NAME}`}>
@@ -424,7 +596,7 @@ export function HrPane({
 
       {providers.length === 0 ? (
         <div className="chat-banner hr-banner">
-          {HR_NAME} needs an AI provider to interview with.{" "}
+          {HR_NAME} needs an AI provider to think with.{" "}
           <button type="button" className="link-btn" onClick={onOpenSettings}>
             Add one in Settings
           </button>
@@ -460,7 +632,8 @@ export function HrPane({
 
         {messages.map(renderMessage)}
 
-        {busy && <HrRow text={reply} />}
+        {reply && (reply.content || reply.options.length > 0) && <HrRow text={reply.content || null}>{said(reply, null)}</HrRow>}
+        {reply && <TypingRow label={reply.content || reply.options.length > 0 ? `${HR_NAME} is still writing…` : `${HR_NAME} is lining up candidates…`} />}
 
         {error && (
           <p className="chat-error" role="alert">

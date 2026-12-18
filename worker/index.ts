@@ -30,7 +30,7 @@ import {
   type AskFloor,
 } from "./conversation";
 import * as db from "./db";
-import { hideCandidate, hrSystemPrompt, parseResume, splitReply } from "./hr";
+import { HR_LOST_NOTE, hrSystemPrompt, parseResume, readHrReply } from "./hr";
 import {
   describeError,
   listModels,
@@ -598,8 +598,8 @@ async function floorAsker(
 /**
  * Send the hiring chat to HR and stream its next message back as
  * newline-delimited JSON, one HrStreamEvent per line. The chat itself is kept
- * by the client, so each request carries all of it. When HR's reply ends with
- * a candidate, that arrives as its own event after the text. Nothing is saved
+ * by the client, so each request carries all of it. Each candidate in HR's
+ * reply arrives as its own event, as soon as HR has written it. Nothing is saved
  * and nobody is hired here: the client hires through POST /api/bots once the
  * user confirms.
  */
@@ -629,6 +629,10 @@ app.post("/api/hr/messages", async (c) => {
 
       const work = (async () => {
         try {
+          const reader = readHrReply({
+            onText: (delta) => send({ type: "delta", text: delta }),
+            onCandidate: (candidate) => send({ type: "candidate", candidate }),
+          });
           const result = await streamCompletion({
             provider,
             model,
@@ -636,14 +640,15 @@ app.post("/api/hr/messages", async (c) => {
             system: hrSystemPrompt(settings.officeName, office.bots),
             turns,
             signal: abort.signal,
-            onText: hideCandidate((delta) => send({ type: "delta", text: delta })),
+            onText: reader.push,
           });
-          const reply = splitReply(result.text);
-          if (reply.candidate) send({ type: "candidate", candidate: reply.candidate });
+          const reply = reader.end();
+          if (reply.team) send({ type: "team", name: reply.team });
           const lost = reply.broken && result.note !== "stopped";
           send({
             type: "done",
-            text: lost ? `${reply.text}\n\n(The profile did not come through in one piece. Ask me to write it up again.)`.trim() : reply.text,
+            text: reply.text,
+            closing: lost ? `${reply.closing}\n\n${HR_LOST_NOTE}`.trim() : reply.closing,
             note: result.note,
           });
         } catch (err) {
