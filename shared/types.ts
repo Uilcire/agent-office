@@ -234,12 +234,14 @@ export type StreamEvent =
 export const HR_CHAT_ID = "hr";
 export const HR_NAME = "Harper";
 /** What HR says first. The client shows it, and HR is told that it said it. */
-export const HR_GREETING = `Hi, I'm ${HR_NAME} and I run hiring here. Tell me about the teammate you'd like to bring on: the role, what they should be able to do, what they may and may not have access to, and the expertise they need. I'll ask a few questions, screen a candidate, and bring you their file.`;
+export const HR_GREETING = `Hi, I'm ${HR_NAME} and I run hiring here. Tell me who you need, or what you want to get done, in a sentence or two. I'll come straight back with a few candidates to choose from, or a whole team if the job needs one, and you can pick or tell me what to change.`;
 
-/** The candidate HR proposes at the end of a hiring chat. The user confirms before anyone is hired. */
+/** A candidate HR proposes in the hiring chat. The user confirms before anyone is hired. */
 export interface Candidate {
   name: string;
   role: string;
+  /** One line on who this option suits, such as "If you want blunt, fast edits". */
+  angle?: string;
   /** The standing instructions the new teammate will work from. */
   personality: string;
   resume: Resume;
@@ -258,31 +260,57 @@ export interface HrRequest {
   model: string;
 }
 
-/** One line of the streamed response to POST /api/hr/messages (newline-delimited JSON). */
+/**
+ * One line of the streamed response to POST /api/hr/messages
+ * (newline-delimited JSON). A reply is some text, then any candidates, then
+ * optionally more text (a closing question, say).
+ */
 export type HrStreamEvent =
+  /** More of the reply's text. After the first candidate it belongs to the closing text. */
   | { type: "delta"; text: string }
-  /** HR has written up a candidate. Sent after the reply's text. */
+  /** HR has written up a candidate. A reply can carry several. */
   | { type: "candidate"; candidate: Candidate }
-  /** The reply is finished. `text` is all of it, without the candidate. */
-  | { type: "done"; text: string; note: Message["note"] }
+  /** The candidates in this reply are a team to hire together, not alternatives. `name` names their task force. */
+  | { type: "team"; name: string }
+  /** The reply is finished. `text` is what came before the candidates and `closing` what came after. */
+  | { type: "done"; text: string; closing: string; note: Message["note"] }
   | { type: "error"; message: string };
 
 /**
- * How a candidate is written inside an HR message: as JSON between these
- * tags. The server reads it out of HR's reply, and the client puts it back
- * when sending the conversation, so HR can see what it proposed earlier.
+ * How candidates are written inside an HR message: each as JSON between
+ * these tags. The server reads them out of HR's reply, and the client puts
+ * them back when sending the conversation, so HR can see what it proposed
+ * earlier.
  */
 export const CANDIDATE_OPEN = "<candidate>";
 export const CANDIDATE_CLOSE = "</candidate>";
+/** Written after the candidates when they are a team. Holds the task force's name. */
+export const TEAM_OPEN = "<team>";
+export const TEAM_CLOSE = "</team>";
 
 export function candidateBlock(candidate: Candidate): string {
   return `${CANDIDATE_OPEN}${JSON.stringify(candidate)}${CANDIDATE_CLOSE}`;
+}
+
+/** An HR message as HR wrote it: the text, the candidates, the team marker and the closing text. */
+export function hrMessageText(message: { content: string; candidates: Candidate[]; team: string | null; closing: string }): string {
+  return [
+    message.content,
+    ...message.candidates.map(candidateBlock),
+    message.team !== null && message.candidates.length > 0 ? `${TEAM_OPEN}${message.team}${TEAM_CLOSE}` : "",
+    message.closing,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export const LIMITS = {
   name: 40,
   role: 60,
   personality: 4000,
+  candidateAngle: 160,
+  /** The most candidates one HR message can carry. */
+  hrCandidates: 6,
   message: 20000,
   officeName: 40,
   roomName: 40,

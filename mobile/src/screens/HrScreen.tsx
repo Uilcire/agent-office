@@ -1,6 +1,6 @@
 // The hiring chat with Harper from HR. Ported from the web app's
-// src/components/HrPane.tsx: the user describes the teammate they need, Harper
-// interviews and screens a candidate, and the user hires them from the card.
+// src/components/HrPane.tsx: the user says who they need, Harper comes back
+// with a few candidates or a whole team, and the user hires from the cards.
 
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -17,7 +17,7 @@ import {
 } from '../../../shared/types';
 import { ApiError } from '../core/engine';
 import { useFeedbackScreen } from '../feedback';
-import { HR_AVATAR, type Hr, type HrMessage } from '../hr';
+import { HR_AVATAR, type Hr, type HrMessage, type HrSaid } from '../hr';
 import { Avatar, characterName } from '../ui/Face';
 import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
 import { Button, Chip, IconButton, Input, Sheet } from '../ui/controls';
@@ -26,7 +26,7 @@ import { Markdown } from '../ui/Markdown';
 import { ChatComposer } from '../ui/ChatComposer';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 
-const STARTERS = ['A blunt editor for my essays', 'Someone who helps me debug Python', 'A patient Spanish tutor for a beginner'];
+const STARTERS = ['A blunt editor for my essays', 'Someone who helps me debug Python', 'A team to build an iPhone habit tracker'];
 
 /** The sections of a resume. */
 export function ResumeSections({ resume }: { resume: Resume }) {
@@ -96,27 +96,38 @@ function LookSheet({
   );
 }
 
-/** The candidate HR proposes, with the button that hires them. */
+/** A candidate HR proposes, with the button that hires them. */
 function CandidateCard({
   candidate,
   avatar,
-  brainLabel,
+  tag,
+  folded,
+  hired,
   disabled,
   onShuffle,
   onLook,
   onHireCandidate,
+  onOpen,
 }: {
   candidate: Candidate;
   avatar: AvatarConfig;
-  brainLabel: string;
+  /** The small label above the name, such as "Option 2 of 3". */
+  tag: string;
+  /** True when the card sits beside others: the full file then starts folded away. */
+  folded: boolean;
+  /** True once this candidate has been hired. */
+  hired: boolean;
   disabled: boolean;
   onShuffle: () => void;
   onLook: (look: AvatarConfig) => void;
   onHireCandidate: () => Promise<void>;
+  /** Open the chat with this candidate once they are hired. */
+  onOpen: () => void;
 }) {
   const [hiring, setHiring] = useState(false);
   const [styling, setStyling] = useState(false);
   const [brief, setBrief] = useState(false);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const hireNow = async () => {
@@ -127,28 +138,33 @@ function CandidateCard({
       await onHireCandidate();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not hire. Try again.');
-      setHiring(false);
     }
+    // The card is still there after a hire when the candidate is one of a team.
+    setHiring(false);
   };
 
+  const showFile = !folded || open;
+
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, hired && styles.cardHired]}>
       <View style={styles.cardHead}>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Avatar config={avatar} size={66} />
-          <IconButton onPress={onShuffle} label="Shuffle their look">
-            <DiceIcon size={16} />
-          </IconButton>
+          <Avatar config={avatar} size={folded ? 52 : 66} />
+          {!hired && !folded && (
+            <IconButton onPress={onShuffle} label="Shuffle their look">
+              <DiceIcon size={16} />
+            </IconButton>
+          )}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.tag}>Candidate</Text>
+          <Text style={styles.tag}>{tag}</Text>
           <Text style={styles.cardName}>{candidate.name}</Text>
-          <Text style={styles.cardRole}>
-            {candidate.role} · {characterName(avatar)}
-          </Text>
-          <Text style={styles.link} onPress={() => setStyling(true)}>
-            Customise their look
-          </Text>
+          <Text style={styles.cardRole}>{folded ? candidate.role : `${candidate.role} · ${characterName(avatar)}`}</Text>
+          {!hired && showFile && (
+            <Text style={styles.link} onPress={() => setStyling(true)}>
+              Customise their look
+            </Text>
+          )}
         </View>
       </View>
       {styling && (
@@ -163,42 +179,121 @@ function CandidateCard({
           onClose={() => setStyling(false)}
         />
       )}
-      <ResumeSections resume={candidate.resume} />
-      <Pressable onPress={() => setBrief(!brief)} accessibilityRole="button">
-        <Text style={styles.briefToggle}>
-          {brief ? '▾' : '▸'} The brief {candidate.name} will work from
-        </Text>
-      </Pressable>
-      {brief && <Text style={styles.brief}>{candidate.personality}</Text>}
+      {candidate.angle ? <Text style={styles.angle}>{candidate.angle}</Text> : null}
+      {candidate.resume.summary ? <Text style={styles.summary}>{candidate.resume.summary}</Text> : null}
+      {folded && (
+        <Pressable onPress={() => setOpen(!open)} accessibilityRole="button">
+          <Text style={styles.briefToggle}>
+            {open ? '▾' : '▸'} See {candidate.name}'s full file
+          </Text>
+        </Pressable>
+      )}
+      {showFile && (
+        <>
+          <ResumeSections resume={{ ...candidate.resume, summary: '' }} />
+          <Pressable onPress={() => setBrief(!brief)} accessibilityRole="button">
+            <Text style={styles.briefToggle}>
+              {brief ? '▾' : '▸'} The brief {candidate.name} will work from
+            </Text>
+          </Pressable>
+          {brief && <Text style={styles.brief}>{candidate.personality}</Text>}
+        </>
+      )}
       {error && <Text style={ui.error}>{error}</Text>}
       <View style={styles.rule} />
-      <Button
-        kind="primary"
-        label={hiring ? 'Hiring…' : `Hire ${candidate.name}`}
-        disabled={hiring || disabled}
-        onPress={() => void hireNow()}
-      />
-      <Text style={styles.hint}>
-        Thinks with {brainLabel}. Want changes? Tell {HR_NAME}.
-      </Text>
+      {hired ? (
+        <View style={styles.hiredRow}>
+          <Text style={styles.hired}>✓ Hired</Text>
+          <Button label={`Chat with ${candidate.name}`} onPress={onOpen} />
+        </View>
+      ) : (
+        <Button
+          kind="primary"
+          label={hiring ? 'Hiring…' : `Hire ${candidate.name}`}
+          disabled={hiring || disabled}
+          onPress={() => void hireNow()}
+        />
+      )}
     </View>
   );
 }
 
-/** One of HR's messages: Harper's face and a bubble, or the typing dots while nothing is written yet. */
-function HrRow({ text }: { text: string }) {
-  if (!text) {
-    return (
-      <View style={styles.typingRow}>
-        <View style={[styles.bubble, styles.botBubble, styles.typingBubble]}>
-          <View style={styles.typingDot} />
-          <View style={[styles.typingDot, { opacity: 0.5 }]} />
-          <View style={[styles.typingDot, { opacity: 0.3 }]} />
-        </View>
-        <Text style={styles.typingText}>{HR_NAME} is working…</Text>
+/** Under a team's cards: hire everyone at once, then open their task force. */
+function TeamBar({
+  name,
+  size,
+  left,
+  ready,
+  disabled,
+  onHireTeam,
+  onOpen,
+}: {
+  /** The task force's name. */
+  name: string;
+  size: number;
+  /** How many of the team are not hired yet. */
+  left: number;
+  /** True once the task force exists. */
+  ready: boolean;
+  disabled: boolean;
+  onHireTeam: () => Promise<void>;
+  onOpen: () => void;
+}) {
+  const [hiring, setHiring] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const hireNow = async () => {
+    if (hiring) return;
+    setHiring(true);
+    setError(null);
+    try {
+      await onHireTeam();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not hire everyone. Try again.');
+    }
+    setHiring(false);
+  };
+
+  return (
+    <View style={styles.teamBar}>
+      <Text style={styles.cardName}>{name}</Text>
+      <Text style={styles.hint}>
+        {left === 0
+          ? 'Everyone is hired and in this task force.'
+          : ready
+            ? `${size - left} of ${size} hired and in this task force.`
+            : `A team of ${size}. Hiring them puts them in a task force together.`}
+      </Text>
+      {error && <Text style={ui.error}>{error}</Text>}
+      {left > 0 && (
+        <Button
+          kind="primary"
+          label={hiring ? 'Hiring…' : left === size ? `Hire all ${size}` : `Hire the other ${left}`}
+          disabled={hiring || disabled}
+          onPress={() => void hireNow()}
+        />
+      )}
+      {ready && <Button kind={left === 0 ? 'primary' : undefined} label="Open task force" onPress={onOpen} />}
+    </View>
+  );
+}
+
+/** The dots shown while HR is writing. */
+function TypingRow({ label }: { label: string }) {
+  return (
+    <View style={styles.typingRow}>
+      <View style={[styles.bubble, styles.botBubble, styles.typingBubble]}>
+        <View style={styles.typingDot} />
+        <View style={[styles.typingDot, { opacity: 0.5 }]} />
+        <View style={[styles.typingDot, { opacity: 0.3 }]} />
       </View>
-    );
-  }
+      <Text style={styles.typingText}>{label}</Text>
+    </View>
+  );
+}
+
+/** One of HR's messages: Harper's face and a bubble. */
+function HrRow({ text }: { text: string }) {
   return (
     <View style={styles.botRow}>
       <Avatar config={HR_AVATAR} size={32} />
@@ -249,14 +344,20 @@ export function HrScreen({
   hr,
   providers,
   onHireCandidate,
+  onHireTeam,
+  onOpenChat,
   onUseForm,
   onClose,
   onOpenSettings,
 }: {
   hr: Hr;
   providers: Provider[];
-  /** Hire the candidate HR proposed, with the look picked for them. */
-  onHireCandidate: (candidate: Candidate, avatar: AvatarConfig) => Promise<void>;
+  /** Hire one candidate from a message, with the look picked for them. */
+  onHireCandidate: (messageId: string, index: number) => Promise<void>;
+  /** Hire everyone in the team a message proposes. */
+  onHireTeam: (messageId: string) => Promise<void>;
+  /** Open the chat with a teammate or a task force. */
+  onOpenChat: (chatId: string) => void;
   /** Open the hiring form for filling in by hand instead. */
   onUseForm: () => void;
   onClose: () => void;
@@ -286,8 +387,63 @@ export function HrScreen({
     if (!reached) setDraft((current) => current || trimmed);
   };
 
-  // Only the newest candidate can be hired; earlier ones were revised.
-  const lastCandidateId = [...hr.messages].reverse().find((m) => m.candidate)?.id;
+  // Only the newest proposal can be hired; earlier ones were revised.
+  const newest = [...hr.messages].reverse().find((m) => m.options.length > 0)?.id;
+
+  // A finished proposal is read from its top: show its first card, not the end of its last one.
+  const last = hr.messages[hr.messages.length - 1];
+  const proposalId = last && last.options.length > 1 ? last.id : null;
+  const shown = useRef(proposalId);
+  const tops = useRef<Record<string, number>>({});
+  const showProposal = (id: string) => {
+    if (id !== proposalId || shown.current === id) return;
+    shown.current = id;
+    stickToBottom.current = false;
+    scroller.current?.scrollTo({ y: Math.max(0, tops.current[id] - 8), animated: true });
+  };
+
+  /** The candidates in a message, the bar that hires a whole team, and the closing text. `message` is null while HR is still writing. */
+  const said = (part: HrSaid, message: HrMessage | null) => {
+    const { options, team } = part;
+    const several = options.length > 1;
+    const left = options.filter((option) => !option.hiredId).length;
+    return (
+      <>
+        {options.map((option, index) => (
+          <CandidateCard
+            key={index}
+            candidate={option.candidate}
+            avatar={option.avatar}
+            tag={team !== null ? 'On the team' : several ? `Option ${index + 1} of ${options.length}` : 'Candidate'}
+            folded={several || (message === null && team !== null)}
+            hired={option.hiredId !== null}
+            disabled={busy || !canChat || message === null}
+            onShuffle={() => message && hr.shuffleLook(message.id, index)}
+            onLook={(look) => message && hr.setLook(message.id, index, look)}
+            onHireCandidate={() => (message ? onHireCandidate(message.id, index) : Promise.resolve())}
+            onOpen={() => option.hiredId && onOpenChat(option.hiredId)}
+          />
+        ))}
+        {message && team !== null && (
+          <TeamBar
+            name={team}
+            size={options.length}
+            left={left}
+            ready={message.roomId !== null}
+            disabled={busy || !canChat}
+            onHireTeam={() => onHireTeam(message.id)}
+            onOpen={() => message.roomId && onOpenChat(message.roomId)}
+          />
+        )}
+        {part.closing ? <HrRow text={part.closing} /> : null}
+        {message && options.length > 0 && left > 0 && (
+          <Text style={[styles.hint, styles.cardHint]}>
+            New hires think with {brainLabel}. Want someone different? Tell {HR_NAME} what to change.
+          </Text>
+        )}
+      </>
+    );
+  };
 
   const renderMessage = (message: HrMessage) => {
     if (message.role === 'user') {
@@ -302,18 +458,24 @@ export function HrScreen({
       );
     }
     return (
-      <View key={message.id} style={{ gap: 10 }}>
+      <View
+        key={message.id}
+        style={{ gap: 10 }}
+        onLayout={({ nativeEvent }) => {
+          tops.current[message.id] = nativeEvent.layout.y;
+          showProposal(message.id);
+        }}
+      >
         {message.content ? <HrRow text={message.content} /> : null}
-        {message.candidate && message.avatar && message.id === lastCandidateId && (
-          <CandidateCard
-            candidate={message.candidate}
-            avatar={message.avatar}
-            brainLabel={brainLabel}
-            disabled={busy}
-            onShuffle={() => hr.shuffleLook(message.id)}
-            onLook={(look) => hr.setLook(message.id, look)}
-            onHireCandidate={() => onHireCandidate(message.candidate!, message.avatar!)}
-          />
+        {message.id === newest || message.options.length === 0 ? (
+          said(message, message)
+        ) : (
+          <>
+            <Text style={styles.old}>
+              Earlier proposal: {message.options.map(({ candidate }) => `${candidate.name}, ${candidate.role}`).join(' · ')}
+            </Text>
+            {message.closing ? <HrRow text={message.closing} /> : null}
+          </>
         )}
         {message.note === 'truncated' && <Text style={styles.meta}>Cut off at the length limit</Text>}
       </View>
@@ -342,7 +504,7 @@ export function HrScreen({
         {providers.length === 0 ? (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>
-              {HR_NAME} needs an AI provider to interview with.{' '}
+              {HR_NAME} needs an AI provider to think with.{' '}
               <Text style={styles.link} onPress={onOpenSettings}>
                 Add one in Settings
               </Text>
@@ -380,7 +542,17 @@ export function HrScreen({
             </View>
           )}
           {hr.messages.map(renderMessage)}
-          {busy && <HrRow text={hr.reply ?? ''} />}
+          {hr.reply && (hr.reply.content || hr.reply.options.length > 0) ? (
+            <View style={{ gap: 10 }}>
+              {hr.reply.content ? <HrRow text={hr.reply.content} /> : null}
+              {said(hr.reply, null)}
+            </View>
+          ) : null}
+          {hr.reply && (
+            <TypingRow
+              label={hr.reply.content || hr.reply.options.length > 0 ? `${HR_NAME} is still writing…` : `${HR_NAME} is lining up candidates…`}
+            />
+          )}
           {hr.error && <Text style={styles.error}>{hr.error}</Text>}
         </ScrollView>
 
@@ -399,7 +571,7 @@ export function HrScreen({
           busy={busy}
           onStop={hr.stop}
           disabled={!canChat}
-          placeholder={canChat ? `Tell ${HR_NAME} about the teammate you need` : `${HR_NAME} needs an AI provider first`}
+          placeholder={canChat ? (hr.messages.length > 0 ? `Tell ${HR_NAME} what to change` : `Tell ${HR_NAME} who you need`) : `${HR_NAME} needs an AI provider first`}
           providers={providers}
           bottomInset={insets.bottom}
         />
@@ -472,5 +644,12 @@ const styles = StyleSheet.create({
   brief: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.border, opacity: 0.35 },
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  cardHint: { marginLeft: 53 },
   actions: { alignItems: 'center', paddingVertical: 6 },
+  cardHired: { backgroundColor: '#f3faf5' },
+  angle: { fontFamily: fonts.label, fontSize: 15, color: colors.accentDark },
+  hiredRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  hired: { fontFamily: fonts.label, fontSize: 15, color: colors.green },
+  teamBar: { gap: 8, marginLeft: 53, padding: 14, borderWidth: LINE, borderColor: colors.accent, backgroundColor: colors.card, borderRadius: 12 },
+  old: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginLeft: 53, textDecorationLine: 'line-through' },
 });
