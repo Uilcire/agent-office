@@ -257,6 +257,7 @@ function Main() {
                 onAddProvider={office.addProvider}
                 onUpdateProvider={office.updateProvider}
                 onRemoveProvider={office.removeProvider}
+                onRemoveBot={office.removeBot}
                 onSaveOfficeName={office.saveOfficeName}
               />
             )}
