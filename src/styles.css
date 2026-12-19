@@ -3334,6 +3334,23 @@ button.seat:hover {
   color: var(--muted);
 }
 
+/* What HR will say to the team when their task force opens. */
+.team-brief {
+  order: 3;
+  flex: 1 0 100%;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.team-brief strong {
+  display: block;
+  color: var(--ink);
+}
+
 .msg-body > .resume-list + .msg-bubble,
 .msg-body > .team-bar + .msg-bubble,
 .msg-body > .resume-old + .msg-bubble {

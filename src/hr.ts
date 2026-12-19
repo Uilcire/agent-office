@@ -3,6 +3,7 @@ import {
   DEFAULT_CLAUDE_MODEL,
   HR_CHAT_ID,
   HR_NAME,
+  fallbackBrief,
   hrMessageText,
   type AvatarConfig,
   type Bot,
@@ -52,6 +53,8 @@ export interface HrSaid {
   options: HrOption[];
   /** The task force name when the candidates are a team to hire together; null when they are alternatives. */
   team: string | null;
+  /** What HR will tell a team when their task force opens; "" for alternatives, or if HR wrote none. */
+  brief: string;
   /** What HR wrote after the candidates, such as a closing question. */
   closing: string;
 }
@@ -62,6 +65,8 @@ export interface HrMessage extends HrSaid {
   role: "user" | "assistant";
   /** The task force made for the team in this message, once two of them are hired. */
   roomId: string | null;
+  /** True once HR has briefed the team in their task force, which happens once. */
+  briefed: boolean;
   note: Message["note"];
   createdAt: number;
 }
@@ -102,10 +107,16 @@ export interface Hr {
    * Hire one candidate. They start with the same provider and model as HR.
    * When the candidate is part of a team and a second member is now hired,
    * the team's task force is made or updated too, and `roomId` names it.
+   * `brief` is set when this hire completed the team: it is what HR should
+   * now say in the task force to start the work.
    */
-  hire: (messageId: string, index: number) => Promise<{ botId: string; team: boolean; roomId: string | null }>;
-  /** Hire everyone in a team who is not hired yet. Resolves with their task force's id. */
-  hireTeam: (messageId: string) => Promise<string | null>;
+  hire: (messageId: string, index: number) => Promise<{ botId: string; team: boolean; roomId: string | null; brief: string | null }>;
+  /**
+   * Hire everyone in a team who is not hired yet. Resolves with their task
+   * force's id, and the brief HR should open it with (null if the task force
+   * was already briefed, or the user has started talking there).
+   */
+  hireTeam: (messageId: string) => Promise<{ roomId: string; brief: string | null } | null>;
 }
 
 const STORE_KEY = "agent-office:hr";
@@ -124,8 +135,10 @@ function upgrade(saved: HrMessage & { candidate?: Candidate | null; avatar?: Ava
     // A candidate saved with an older look (a person or a cat) gets a character.
     options: options.map((option, index) => ({ ...option, avatar: normalizeAvatar(option.avatar, `${message.id}${index}`) })),
     team: message.team ?? null,
+    brief: message.brief ?? "",
     closing: message.closing ?? "",
     roomId: message.roomId ?? null,
+    briefed: message.briefed ?? false,
   };
 }
 
@@ -215,13 +228,15 @@ export function useHr(office: HrOffice): Hr {
         content,
         options: [],
         team: null,
+        brief: "",
         closing: "",
         roomId: null,
+        briefed: false,
         note: null,
         createdAt: Date.now(),
       };
       change((list) => [...list, mine]);
-      const said: HrSaid = { content: "", options: [], team: null, closing: "" };
+      const said: HrSaid = { content: "", options: [], team: null, brief: "", closing: "" };
       setReply({ ...said });
       setError(null);
 
@@ -234,7 +249,8 @@ export function useHr(office: HrOffice): Hr {
         if ((!said.content && !said.closing && said.options.length === 0) || chat !== chatNumber.current) return;
         // A team needs at least two people; one candidate is hired on their own.
         if (said.options.length < 2) said.team = null;
-        change((list) => [...list, { ...said, id: crypto.randomUUID(), role: "assistant", roomId: null, note, createdAt: Date.now() }]);
+        if (said.team === null) said.brief = "";
+        change((list) => [...list, { ...said, id: crypto.randomUUID(), role: "assistant", roomId: null, briefed: false, note, createdAt: Date.now() }]);
       };
 
       try {
@@ -250,6 +266,7 @@ export function useHr(office: HrOffice): Hr {
               break;
             case "team":
               said.team = event.name;
+              said.brief = event.brief;
               break;
             case "done":
               said.content = event.text;
@@ -366,6 +383,26 @@ export function useHr(office: HrOffice): Hr {
     [change],
   );
 
+  /**
+   * What HR should say to open the team's task force, handed out once: when
+   * everyone on the team is hired and nobody has spoken there yet. HR's own
+   * brief if it wrote one, otherwise one put together from the hiring chat.
+   */
+  const takeBrief = useCallback(
+    (messageId: string, roomId: string | null) => {
+      const at = messagesRef.current.findIndex((entry) => entry.id === messageId);
+      const message = messagesRef.current[at];
+      if (!message || !roomId || message.team === null || message.briefed) return null;
+      if (message.options.some((option) => option.hiredId === null)) return null;
+      // The user got there first and started the task force themselves.
+      if (officeRef.current.rooms.find((room) => room.id === roomId)?.lastMessage) return null;
+      change((list) => list.map((entry) => (entry.id === messageId ? { ...entry, briefed: true } : entry)));
+      const asks = messagesRef.current.slice(0, at).filter((entry) => entry.role === "user").map((entry) => entry.content);
+      return message.brief || fallbackBrief(asks, message.options.map((option) => option.candidate));
+    },
+    [change],
+  );
+
   /** Run a hire after the ones already under way. */
   const inTurn = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const run = hiring.current.then(task, task);
@@ -378,9 +415,10 @@ export function useHr(office: HrOffice): Hr {
       inTurn(async () => {
         const botId = await hireOption(messageId, index);
         const team = (messagesRef.current.find((message) => message.id === messageId)?.team ?? null) !== null;
-        return { botId, team, roomId: team ? await seatTeam(messageId) : null };
+        const roomId = team ? await seatTeam(messageId) : null;
+        return { botId, team, roomId, brief: takeBrief(messageId, roomId) };
       }),
-    [inTurn, hireOption, seatTeam],
+    [inTurn, hireOption, seatTeam, takeBrief],
   );
 
   const hireTeam = useCallback(
@@ -388,9 +426,10 @@ export function useHr(office: HrOffice): Hr {
       inTurn(async () => {
         const count = messagesRef.current.find((message) => message.id === messageId)?.options.length ?? 0;
         for (let index = 0; index < count; index++) await hireOption(messageId, index);
-        return seatTeam(messageId);
+        const roomId = await seatTeam(messageId);
+        return roomId ? { roomId, brief: takeBrief(messageId, roomId) } : null;
       }),
-    [inTurn, hireOption, seatTeam],
+    [inTurn, hireOption, seatTeam, takeBrief],
   );
 
   return { messages, reply, error, brain, setBrain: setSavedBrain, send, stop, reset, shuffleLook, setLook, hire, hireTeam };

@@ -138,10 +138,13 @@ export function sendMessage(
   content: string | null,
   signal: AbortSignal,
   onEvent: (event: StreamEvent) => void,
+  /** "hr" when the message is HR's brief to a newly hired team rather than the user's own. */
+  from: "user" | "hr" = "user",
 ): Promise<void> {
   // On a phone-sized screen, teammates are asked to keep their layout narrow.
   const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches;
-  return streamPost(`/api/chats/${chatId}/messages`, { ...(content === null ? { continue: true } : { content }), compact }, signal, onEvent);
+  const body = content === null ? { continue: true } : from === "hr" ? { content, from } : { content };
+  return streamPost(`/api/chats/${chatId}/messages`, { ...body, compact }, signal, onEvent);
 }
 
 /** Send the hiring chat to HR and read its next message as it streams in. */

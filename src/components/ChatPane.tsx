@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { CLAUDE_MODELS, type Bot, type Message, type Provider, type Room } from "../../shared/types";
+import { CLAUDE_MODELS, HR_CHAT_ID, HR_ROOM_NAME, type Bot, type Message, type Provider, type Room } from "../../shared/types";
+import { HR_BOT } from "../hr";
 import { Avatar, characterName } from "./Face";
 import { isNotice, type ChatEntry, type Turn } from "../store";
 import { ChatComposer } from "./ChatComposer";
@@ -103,6 +104,9 @@ function FileCards({ paths }: { paths: string[] }) {
     </div>
   );
 }
+
+/** HR as the author of a brief in a task force. */
+const HR_SPEAKER: Bot = { ...HR_BOT, name: HR_ROOM_NAME };
 
 /** A reply, finished or still being written. In a room it carries the author's name. */
 function BotRow({
@@ -391,7 +395,8 @@ export function ChatPane({
               </div>
             );
           }
-          const author = bots.find((bot) => bot.id === entry.authorId) ?? null;
+          // HR speaks in a task force only to brief a team it has just hired.
+          const author = entry.authorId === HR_CHAT_ID ? HR_SPEAKER : (bots.find((bot) => bot.id === entry.authorId) ?? null);
           return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
         })}
 

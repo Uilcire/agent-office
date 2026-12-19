@@ -131,20 +131,32 @@ export function App() {
   const openFile = (path: string) => navigate("files", path);
   const selectedId = openId ?? (hrOpen ? HR_CHAT_ID : null);
 
-  /** Hire one of HR's candidates. An alternative ends the hiring chat; a team member stays on their card until the team is done. */
+  /** Open a team's task force. With a brief, HR opens the work there and the teammate best placed to start answers. */
+  const startTeam = (roomId: string, brief: string | null) => {
+    hr.reset();
+    navigate(chatView, roomId);
+    if (brief) void office.send(roomId, brief, "hr");
+  };
+
+  /**
+   * Hire one of HR's candidates. An alternative ends the hiring chat. A team
+   * member stays on their card until the last of the team is hired, which
+   * starts the team in its task force.
+   */
   const hireCandidate = async (messageId: string, index: number) => {
     const hired = await hr.hire(messageId, index);
-    if (hired.team) return;
+    if (hired.team) {
+      if (hired.roomId && hired.brief) startTeam(hired.roomId, hired.brief);
+      return;
+    }
     hr.reset();
     navigate(chatView, hired.botId);
   };
 
-  /** Hire the whole team HR proposed and open the task force made for them. */
+  /** Hire the whole team HR proposed and start them in the task force made for them. */
   const hireTeam = async (messageId: string) => {
-    const roomId = await hr.hireTeam(messageId);
-    if (!roomId) return;
-    hr.reset();
-    navigate(chatView, roomId);
+    const team = await hr.hireTeam(messageId);
+    if (team) startTeam(team.roomId, team.brief);
   };
 
   const dialogBot = dialog && (dialog.kind === "edit-bot" || dialog.kind === "delete-bot") ? bots.find((bot) => bot.id === dialog.id) : undefined;

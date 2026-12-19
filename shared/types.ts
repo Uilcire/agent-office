@@ -191,7 +191,7 @@ export interface Message {
   id: string;
   chatId: string;
   sender: "user" | "bot";
-  /** The bot that wrote it, when sender is "bot". */
+  /** The bot that wrote it, when sender is "bot"; HR_CHAT_ID for the brief HR opens a team's task force with. */
   authorId: string | null;
   content: string;
   createdAt: number;
@@ -217,6 +217,7 @@ export interface AppState {
  * "pass" or "turn-error".
  */
 export type StreamEvent =
+  /** `userMessage` is the message that opened this round: the user's, or HR's brief when HR kicks a task force off. */
   | { type: "start"; userMessage: Message | null }
   | { type: "turn"; authorId: string; messageId: string }
   | { type: "delta"; text: string }
@@ -270,8 +271,12 @@ export type HrStreamEvent =
   | { type: "delta"; text: string }
   /** HR has written up a candidate. A reply can carry several. */
   | { type: "candidate"; candidate: Candidate }
-  /** The candidates in this reply are a team to hire together, not alternatives. `name` names their task force. */
-  | { type: "team"; name: string }
+  /**
+   * The candidates in this reply are a team to hire together, not alternatives.
+   * `name` names their task force, and `brief` is what HR tells the team when
+   * the task force opens ("" if HR wrote none).
+   */
+  | { type: "team"; name: string; brief: string }
   /** The reply is finished. `text` is what came before the candidates and `closing` what came after. */
   | { type: "done"; text: string; closing: string; note: Message["note"] }
   | { type: "error"; message: string };
@@ -287,18 +292,52 @@ export const CANDIDATE_CLOSE = "</candidate>";
 /** Written after the candidates when they are a team. Holds the task force's name. */
 export const TEAM_OPEN = "<team>";
 export const TEAM_CLOSE = "</team>";
+/** Written after the team tag. Holds what HR tells the team when their task force opens. */
+export const BRIEF_OPEN = "<brief>";
+export const BRIEF_CLOSE = "</brief>";
 
 export function candidateBlock(candidate: Candidate): string {
   return `${CANDIDATE_OPEN}${JSON.stringify(candidate)}${CANDIDATE_CLOSE}`;
 }
 
-/** An HR message as HR wrote it: the text, the candidates, the team marker and the closing text. */
-export function hrMessageText(message: { content: string; candidates: Candidate[]; team: string | null; closing: string }): string {
+/** An HR message as HR wrote it: the text, the candidates, the team marker, the team's brief and the closing text. */
+export function hrMessageText(message: {
+  content: string;
+  candidates: Candidate[];
+  team: string | null;
+  brief?: string;
+  closing: string;
+}): string {
+  const isTeam = message.team !== null && message.candidates.length > 0;
   return [
     message.content,
     ...message.candidates.map(candidateBlock),
-    message.team !== null && message.candidates.length > 0 ? `${TEAM_OPEN}${message.team}${TEAM_CLOSE}` : "",
+    isTeam ? `${TEAM_OPEN}${message.team}${TEAM_CLOSE}` : "",
+    isTeam && message.brief ? `${BRIEF_OPEN}${message.brief}${BRIEF_CLOSE}` : "",
     message.closing,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** How HR is named in a task force, where it speaks only to brief the team. */
+export const HR_ROOM_NAME = `${HR_NAME} (HR)`;
+
+/**
+ * What HR says to open a team's task force when it wrote no brief of its own:
+ * what the user asked for in the hiring chat, and who was hired for it.
+ */
+export function fallbackBrief(asks: string[], members: { name: string; role: string; angle?: string }[]): string {
+  const asked = asks
+    .map((ask) => ask.trim().replace(/\s*\n\s*/g, " "))
+    .filter(Boolean)
+    .join("\n");
+  const clipped = (asked.length > 700 ? `${asked.slice(0, 700).trimEnd()}…` : asked).replace(/\n/g, "\n> ");
+  const roster = members.map((member) => `- ${member.name}, ${member.role}${member.angle ? `: ${member.angle}` : ""}`).join("\n");
+  return [
+    clipped ? `Welcome, team. Here is what the boss asked me for:\n\n> ${clipped}` : "Welcome, team. The boss hired you to work on this together.",
+    roster ? `Who is here:\n${roster}` : "",
+    "Whoever is best placed to start, take it from here: say what you will do first and what you need from the boss or from a teammate.",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -311,6 +350,8 @@ export const LIMITS = {
   candidateAngle: 160,
   /** The most candidates one HR message can carry. */
   hrCandidates: 6,
+  /** The longest brief HR can give a new team. */
+  hrBrief: 1500,
   message: 20000,
   officeName: 40,
   roomName: 40,

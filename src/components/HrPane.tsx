@@ -229,6 +229,7 @@ function ResumeCard({
 /** Under a team's cards: hire everyone at once, then open their task force. */
 function TeamBar({
   name,
+  brief,
   size,
   left,
   ready,
@@ -238,6 +239,8 @@ function TeamBar({
 }: {
   /** The task force's name. */
   name: string;
+  /** What HR will tell the team when the task force opens; "" if HR wrote nothing of its own. */
+  brief: string;
   size: number;
   /** How many of the team are not hired yet. */
   left: number;
@@ -271,7 +274,7 @@ function TeamBar({
             ? "Everyone is hired and in this task force."
             : ready
               ? `${size - left} of ${size} hired and in this task force.`
-              : `A team of ${size}. Hiring them puts them in a task force together.`}
+              : `A team of ${size}. Hire them and I will brief them in a task force, where whoever is best placed starts the work.`}
         </span>
         {error && (
           <span className="form-error" role="alert">
@@ -283,6 +286,12 @@ function TeamBar({
         <button type="button" className="btn btn-primary" onClick={() => void hire()} disabled={hiring || disabled}>
           {hiring ? "Hiring…" : left === size ? `Hire all ${size}` : `Hire the other ${left}`}
         </button>
+      )}
+      {brief && left > 0 && (
+        <p className="team-brief">
+          <strong>My brief to the team</strong>
+          {brief}
+        </p>
       )}
       {ready && (
         <button type="button" className={left === 0 ? "btn btn-primary" : "btn"} onClick={onOpen}>
@@ -501,6 +510,7 @@ export function HrPane({
         {message && team !== null && (
           <TeamBar
             name={team}
+            brief={part.brief}
             size={options.length}
             left={left}
             ready={message.roomId !== null}

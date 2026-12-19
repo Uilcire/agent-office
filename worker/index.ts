@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import {
   EFFORTS,
+  HR_CHAT_ID,
   LIMITS,
   type AppState,
   type Bot,
@@ -15,6 +16,7 @@ import {
 import { normalizeAvatar } from "../shared/avatar";
 import {
   CONTINUE_NUDGE,
+  KICKOFF_NUDGE,
   FLOOR_CLAUDE_MODEL,
   Floor,
   demoLine,
@@ -364,7 +366,9 @@ app.delete("/api/chats/:id/messages", async (c) => {
 
 /**
  * Send a message to a chat, or (in a room, with `continue: true`) ask the
- * team to keep talking without a new message from the user.
+ * team to keep talking without a new message from the user. With
+ * `from: "hr"` the message is HR's brief to a newly hired team: it is saved
+ * as HR's, and the teammate best placed to start the work answers it.
  *
  * The response is newline-delimited JSON, one StreamEvent per line. In a room
  * the bots answer one after another inside this single response, each seeing
@@ -377,6 +381,7 @@ app.post("/api/chats/:id/messages", async (c) => {
   const chatId = c.req.param("id");
   const body = await readBody(c.req.raw);
   const continuing = body.continue === true;
+  const kickoff = !continuing && body.from === HR_CHAT_ID;
   // The web app says so when it is open on a narrow (phone) screen.
   const onPhone = body.compact === true;
   const content = continuing ? null : text(body.content, "Message", LIMITS.message);
@@ -394,6 +399,7 @@ app.post("/api/chats/:id/messages", async (c) => {
   const members = room ? room.memberIds.map((id) => botsById.get(id)).filter((bot): bot is Bot => bot !== undefined) : [];
   if (dmBot) {
     if (continuing) throw new InputError("Only a task force can keep a discussion going.");
+    if (kickoff) throw new InputError("HR briefs a task force, not one teammate.");
   } else {
     if (members.length === 0) throw new InputError("This task force has no teammates on it. Add some first.");
     if (continuing && earlier.length === 0) throw new InputError("There is nothing to discuss yet. Send a message first.");
@@ -401,7 +407,9 @@ app.post("/api/chats/:id/messages", async (c) => {
 
   let userMessage: Message | null = null;
   if (content !== null) {
-    userMessage = { id: crypto.randomUUID(), chatId, sender: "user", authorId: null, content, note: null, createdAt: Date.now() };
+    userMessage = kickoff
+      ? { id: crypto.randomUUID(), chatId, sender: "bot", authorId: HR_CHAT_ID, content, note: null, createdAt: Date.now() }
+      : { id: crypto.randomUUID(), chatId, sender: "user", authorId: null, content, note: null, createdAt: Date.now() };
     await db.insertMessage(database, userMessage);
   }
   const history: Message[] = userMessage ? [...earlier, userMessage] : [...earlier];
@@ -440,8 +448,10 @@ app.post("/api/chats/:id/messages", async (c) => {
         // In a one-to-one chat the bot answers once. In a room the floor
         // decides who speaks, one after another, until nobody has more to add.
         let floor = room
-          ? new Floor(members, content, await floorAsker(database, members, history, botsById, settings.officeName, continuing, abort.signal))
+          ? new Floor(members, content, await floorAsker(database, members, history, botsById, settings.officeName, { continuing, kickoff }, abort.signal))
           : null;
+        // True while the team is answering HR's brief; a message from the user ends it.
+        let briefing = kickoff;
         let dmPending = dmBot;
         const nextSpeaker = async (): Promise<Bot | null> => {
           // A message that arrived after the last speaker finished gets its own answer.
@@ -449,7 +459,8 @@ app.post("/api/chats/:id/messages", async (c) => {
           if (late.length > 0) {
             if (room) {
               const latest = late[late.length - 1].content;
-              floor = new Floor(members, latest, await floorAsker(database, members, history, botsById, settings.officeName, false, abort.signal));
+              briefing = false;
+              floor = new Floor(members, latest, await floorAsker(database, members, history, botsById, settings.officeName, { continuing: false, kickoff: false }, abort.signal));
             } else {
               dmPending = dmBot;
             }
@@ -481,7 +492,7 @@ app.post("/api/chats/:id/messages", async (c) => {
                     (room ? roomSystemPrompt(bot, room, members, settings.officeName) : dmSystemPrompt(bot, settings.officeName)) +
                     `\n\n${WRITING_PROMPT}` +
                     (onPhone ? `\n\n${PHONE_PROMPT}` : ""),
-                  turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
+                  turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : briefing ? KICKOFF_NUDGE : null) : dmTurns(history),
                   signal: abort.signal,
                   onText,
                   // Wrapped: Workers refuse a fetch called with another object as `this`.
@@ -568,7 +579,7 @@ async function floorAsker(
   history: Message[],
   botsById: Map<string, Bot>,
   officeName: string,
-  continuing: boolean,
+  mode: { continuing: boolean; kickoff: boolean },
   signal: AbortSignal,
 ): Promise<AskFloor | null> {
   const chair = members.find((bot) => bot.providerId !== null);
@@ -578,7 +589,7 @@ async function floorAsker(
   const system = floorSystemPrompt(members, officeName);
 
   return async (candidates, mustPick) => {
-    const turns: ChatTurn[] = floorTurns(history, botsById, candidates, { mustPick, continuing });
+    const turns: ChatTurn[] = floorTurns(history, botsById, candidates, { mustPick, ...mode });
     for (const model of models) {
       if (signal.aborted) return null;
       try {
@@ -643,7 +654,7 @@ app.post("/api/hr/messages", async (c) => {
             onText: reader.push,
           });
           const reply = reader.end();
-          if (reply.team) send({ type: "team", name: reply.team });
+          if (reply.team) send({ type: "team", name: reply.team, brief: reply.brief });
           const lost = reply.broken && result.note !== "stopped";
           send({
             type: "done",

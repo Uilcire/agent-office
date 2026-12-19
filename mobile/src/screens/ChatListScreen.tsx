@@ -62,7 +62,7 @@ export function ChatListScreen({
 }) {
   useFeedbackScreen('Chats');
   const insets = useSafeAreaInsets();
-  const nameOf = (botId: string | null) => bots.find((bot) => bot.id === botId)?.name ?? 'Someone';
+  const nameOf = (botId: string | null) => (botId === HR_BOT.id ? HR_BOT.name : (bots.find((bot) => bot.id === botId)?.name ?? 'Someone'));
 
   const rows: Row[] = [
     ...rooms.map((room) => {

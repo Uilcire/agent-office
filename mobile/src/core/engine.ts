@@ -4,6 +4,7 @@
 
 import {
   EFFORTS,
+  HR_CHAT_ID,
   LIMITS,
   type AppState,
   type HrRequest,
@@ -23,6 +24,7 @@ import {
 import { normalizeAvatar } from '../../../shared/avatar';
 import {
   CONTINUE_NUDGE,
+  KICKOFF_NUDGE,
   FLOOR_CLAUDE_MODEL,
   Floor,
   demoLine,
@@ -234,8 +236,11 @@ export async function sendMessage(
   content: string | null,
   signal: AbortSignal,
   onEvent: (event: StreamEvent) => void,
+  /** "hr" when the message is HR's brief to a newly hired team rather than the user's own. */
+  from: 'user' | 'hr' = 'user',
 ): Promise<void> {
   const continuing = content === null;
+  const kickoff = !continuing && from === 'hr';
   const checked = continuing ? null : text(content, 'Message', LIMITS.message);
 
   const { history, dmBot, room, members, botsById, officeName } = await guard(async () => {
@@ -252,6 +257,7 @@ export async function sendMessage(
       : [];
     if (dmBot) {
       if (continuing) throw new ApiError('Only a task force can keep a discussion going.');
+      if (kickoff) throw new ApiError('HR briefs a task force, not one teammate.');
     } else {
       if (seated.length === 0) throw new ApiError('This task force has no teammates on it. Add some first.');
       if (continuing && earlier.length === 0) throw new ApiError('There is nothing to discuss yet. Send a message first.');
@@ -261,7 +267,9 @@ export async function sendMessage(
 
   let userMessage: Message | null = null;
   if (checked !== null) {
-    userMessage = { id: uuid(), chatId, sender: 'user', authorId: null, content: checked, note: null, createdAt: Date.now() };
+    userMessage = kickoff
+      ? { id: uuid(), chatId, sender: 'bot', authorId: HR_CHAT_ID, content: checked, note: null, createdAt: Date.now() }
+      : { id: uuid(), chatId, sender: 'user', authorId: null, content: checked, note: null, createdAt: Date.now() };
     await guard(() => db.insertMessage(userMessage!));
     history.push(userMessage);
   }
@@ -286,8 +294,10 @@ export async function sendMessage(
     // In a one-to-one chat the bot answers once. In a room the floor decides
     // who speaks, one after another, until nobody has more to add.
     let floor = room
-      ? new Floor(members, checked, await floorAsker(members, history, botsById, officeName, continuing, signal))
+      ? new Floor(members, checked, await floorAsker(members, history, botsById, officeName, { continuing, kickoff }, signal))
       : null;
+    // True while the team is answering HR's brief; a message from the user ends it.
+    let briefing = kickoff;
     let dmPending = dmBot;
     const nextSpeaker = async (): Promise<Bot | null> => {
       // A message that arrived after the last speaker finished gets its own answer.
@@ -295,7 +305,8 @@ export async function sendMessage(
       if (late.length > 0) {
         if (room) {
           const latest = late[late.length - 1].content;
-          floor = new Floor(members, latest, await floorAsker(members, history, botsById, officeName, false, signal));
+          briefing = false;
+          floor = new Floor(members, latest, await floorAsker(members, history, botsById, officeName, { continuing: false, kickoff: false }, signal));
         } else {
           dmPending = dmBot;
         }
@@ -325,7 +336,7 @@ export async function sendMessage(
               effort: bot.effort,
               // Everything here is read on a phone.
               system: `${room ? roomSystemPrompt(bot, room, members, officeName) : dmSystemPrompt(bot, officeName)}\n\n${WRITING_PROMPT}\n\n${PHONE_PROMPT}`,
-              turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : null) : dmTurns(history),
+              turns: room ? roomTurns(history, bot, botsById, continuing ? CONTINUE_NUDGE : briefing ? KICKOFF_NUDGE : null) : dmTurns(history),
               signal,
               onText,
               tools: { files: db.fileStore, authorId: bot.id, fetch: (url, init) => fetch(url, init), signal },
@@ -381,7 +392,7 @@ async function floorAsker(
   history: Message[],
   botsById: Map<string, Bot>,
   officeName: string,
-  continuing: boolean,
+  mode: { continuing: boolean; kickoff: boolean },
   signal: AbortSignal,
 ): Promise<AskFloor | null> {
   const chair = members.find((bot) => bot.providerId !== null);
@@ -391,7 +402,7 @@ async function floorAsker(
   const system = floorSystemPrompt(members, officeName);
 
   return async (candidates, mustPick) => {
-    const turns = floorTurns(history, botsById, candidates, { mustPick, continuing });
+    const turns = floorTurns(history, botsById, candidates, { mustPick, ...mode });
     for (const model of models) {
       if (signal.aborted) return null;
       try {
@@ -457,7 +468,7 @@ export async function sendToHr(request: HrRequest, signal: AbortSignal, onEvent:
       onText: reader.push,
     });
     const reply = reader.end();
-    if (reply.team) onEvent({ type: 'team', name: reply.team });
+    if (reply.team) onEvent({ type: 'team', name: reply.team, brief: reply.brief });
     const lost = reply.broken && result.note !== 'stopped';
     onEvent({
       type: 'done',

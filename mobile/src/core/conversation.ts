@@ -3,12 +3,19 @@
 // What each bot is told and shown: its standing instructions, and the
 // conversation so far from its own point of view.
 
-import type { Bot, Message, Room } from "../../../shared/types";
+import { HR_CHAT_ID, HR_ROOM_NAME, type Bot, type Message, type Room } from "../../../shared/types";
 import { boardPrompt } from "../../../shared/roles";
 import type { ChatTurn } from "./llm";
 
 /** What a bot replies in a room when it has nothing to add. Never shown to the user. */
 export const PASS = "[pass]";
+
+/** Who wrote a room message, as the transcript names them. HR speaks in a room only to brief a new team. */
+function speakerName(message: Message, botsById: Map<string, Bot>): string {
+  if (message.sender === "user") return "User";
+  if (message.authorId === HR_CHAT_ID) return HR_ROOM_NAME;
+  return (message.authorId && botsById.get(message.authorId)?.name) || "Former teammate";
+}
 
 function identity(bot: Bot, officeName: string): string {
   const personality = bot.personality.trim() || "No particular personality was given; be a friendly, capable colleague.";
@@ -40,7 +47,7 @@ export function roomSystemPrompt(bot: Bot, room: Room, members: Bot[], officeNam
   return [
     identity(bot, officeName),
     `You are on a task force called "${room.name}" with the user: a small group chat focused on that one project. ${roster} Keep the discussion on that project. It runs like a good working session: whoever has the most to contribute to what was just said speaks next, and not everyone needs to speak. You have been given the floor now.`,
-    `How the transcript is written: a message from someone else starts with their name in square brackets, such as "[User]: ..." for the user or "[${example}]: ..." for a teammate. Your own earlier messages appear with no prefix.`,
+    `How the transcript is written: a message from someone else starts with their name in square brackets, such as "[User]: ..." for the user or "[${example}]: ..." for a teammate. Your own earlier messages appear with no prefix. A message from "[${HR_ROOM_NAME}]" is HR, who hired the team, passing on what the user wants from it; HR does not take part in the work.`,
     `Write only your own message, as ${bot.name}, with no name prefix, and never write lines for anyone else. Speak the way people do in a working session: usually a few sentences. Respond to what the others actually said: build on it, disagree with it, or move the work forward, and bring the angle your job gives you. Do not repeat a point that has already been made.`,
     others.length > 0
       ? `If a teammate should weigh in, mention them with @ and their name, for example "@${example}, can you check that?", and they will speak next.`
@@ -85,8 +92,7 @@ export function roomTurns(history: Message[], self: Bot, botsById: Map<string, B
     } else if (message.authorId === self.id) {
       turns.push({ role: "assistant", content: message.content });
     } else {
-      const name = (message.authorId && botsById.get(message.authorId)?.name) || "Former teammate";
-      turns.push({ role: "user", content: `[${name}]: ${message.content}` });
+      turns.push({ role: "user", content: `[${speakerName(message, botsById)}]: ${message.content}` });
     }
   }
   const merged = merge(turns);
@@ -102,6 +108,9 @@ export function roomTurns(history: Message[], self: Bot, botsById: Map<string, B
   }
   return merged;
 }
+
+/** Added when HR has just briefed a new team, so the first speaker starts the work instead of saying hello. */
+export const KICKOFF_NUDGE = `(HR has just briefed the team and the work starts now. If you are the right person to start, or the brief names you, say in a few sentences how you will begin and what you need from the user or a teammate, then begin. Do not just introduce yourself or repeat the brief. If a teammate has already started and you have nothing the work needs right now, reply with exactly ${PASS}.)`;
 
 export const CONTINUE_NUDGE = `(The user asked the team to keep the discussion going without them. Respond to your teammates' latest points: build on them, challenge them, or move the work forward. If you have nothing useful to add, reply with exactly ${PASS}.)`;
 
@@ -228,20 +237,21 @@ export function floorTurns(
   history: Message[],
   botsById: Map<string, Bot>,
   candidates: Bot[],
-  opts: { mustPick: boolean; continuing: boolean },
+  opts: { mustPick: boolean; continuing: boolean; kickoff?: boolean },
 ): ChatTurn[] {
   const lines = history
     .filter((m) => m.content.trim() !== "")
     .slice(-40)
-    .map((m) => {
-      const name = m.sender === "user" ? "User" : (m.authorId && botsById.get(m.authorId)?.name) || "Former teammate";
-      return `[${name}]: ${clip(m.content, 1500)}`;
-    });
+    .map((m) => `[${speakerName(m, botsById)}]: ${clip(m.content, 1500)}`);
   const situation = opts.continuing
     ? "The user asked the team to keep the discussion going without them."
-    : opts.mustPick
-      ? "Nobody has answered the user's latest message yet."
-      : "";
+    : opts.kickoff
+      ? opts.mustPick
+        ? "HR has just briefed this new team on what the user wants, and nobody has spoken yet. Pick the teammate whose job makes them the right one to start the work."
+        : "HR briefed this new team and the work has started. Pick someone else only if they have something the work needs right now, such as a question for the user or a first step that does not wait on a teammate."
+      : opts.mustPick
+        ? "Nobody has answered the user's latest message yet."
+        : "";
   const ask = opts.mustPick
     ? `Who should speak next? Pick one of: ${candidates.map((b) => b.name).join(", ")}.`
     : `Who should speak next? Pick one of: ${candidates.map((b) => b.name).join(", ")}. Or reply NONE if the discussion has reached a natural stopping point.`;

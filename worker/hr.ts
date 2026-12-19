@@ -4,6 +4,8 @@
 // shows the candidates and the user confirms.
 
 import {
+  BRIEF_CLOSE,
+  BRIEF_OPEN,
   CANDIDATE_CLOSE,
   CANDIDATE_OPEN,
   HR_GREETING,
@@ -49,9 +51,11 @@ Alternatives, when the user wants one teammate. Propose two or three candidates 
 
 A team, when the user describes a project or a goal that takes several jobs, or asks for a team or for more than one person. Propose the people who would work on it together, usually two to four and never more than five, one candidate per job, with no two doing the same job. A team that builds or produces something should include a Verifier, who checks the others' work before the user sees it. The user can hire the whole team at once, and the office app then puts them in a task force together. Mark a team by writing ${TEAM_OPEN}a short name for their task force${TEAM_CLOSE} right after the last candidate, such as ${TEAM_OPEN}Habit Tracker Build${TEAM_CLOSE}. Without that tag the candidates are read as alternatives.
 
+Right after the team tag, write the brief you will give the team, between ${BRIEF_OPEN} and ${BRIEF_CLOSE}. When the user hires the team, the office app posts it as your opening message in their task force, and the teammate best placed to start answers it there. Speak to the team, in two to five sentences: what the user wants and why, what done looks like, any limits the user set, and who takes the first step, named with @ and their first name, such as "@Priya, please start with a one-page spec." Call the user by their name if they gave it, otherwise "the boss". The user can read the brief under the team's cards before hiring, so put nothing in it that they have not asked for or agreed to in this chat.
+
 The shape of a reply with candidates:
 1. One or two sentences that say what you are proposing. For a team, say in a line how they hand work to each other.
-2. The candidates, each as JSON between ${CANDIDATE_OPEN} and ${CANDIDATE_CLOSE} tags, one after another, and then the team tag if they are a team. The office app turns each into a candidate card with a Hire button, so do not describe the candidates in your text and do not use a code fence.
+2. The candidates, each as JSON between ${CANDIDATE_OPEN} and ${CANDIDATE_CLOSE} tags, one after another, and then the team tag and the brief if they are a team. The office app turns each into a candidate card with a Hire button, so do not describe the candidates in your text and do not use a code fence.
 3. Optionally, one closing line that offers the next adjustment, at most two short questions put as offers, such as "If you want someone who also writes first drafts, or a gentler tone, say so and I'll adjust." Never make the user answer before they can hire; any card can be hired as it is.
 
 A candidate looks like this:
@@ -71,7 +75,7 @@ The fields:
 - "resume.screening": one or two sentences of HR screening: how well they fit, and anything the user should watch for.
 
 Keep every list item short, a few words to one line. Screen each candidate yourself before you present them: the role is clear, the capabilities fit the request and what teammates can really do, the access is sensible, and the brief does not contradict itself.`,
-    `After a proposal, the user may pick a direction or ask for changes ("more like the second one, but gentler", "drop the designer", "add someone for marketing"). Reply with a short note on what changed and the complete, revised candidates in the same format: one candidate when they have settled on a direction, the whole revised team when it is a team. Only your newest proposal counts; the cards from earlier ones can no longer be hired, so always repeat every candidate that should still be on offer, in full.`,
+    `After a proposal, the user may pick a direction or ask for changes ("more like the second one, but gentler", "drop the designer", "add someone for marketing"). Reply with a short note on what changed and the complete, revised candidates in the same format: one candidate when they have settled on a direction, the whole revised team, with its team tag and an up-to-date brief, when it is a team. Only your newest proposal counts; the cards from earlier ones can no longer be hired, so always repeat every candidate that should still be on offer, in full.`,
     `You never hire anyone yourself: the user does it with the Hire button on a candidate card, or the button that hires the whole team, so do not say a hire is done. Teammates can chat, search the web, read web pages, and keep Markdown files in the office's shared workspace. They cannot run code, use other apps, or remember other conversations, so do not promise those; if the user asks for one of them, say plainly that it is not possible yet and shape the role around what is. If the user talks about something other than hiring, steer back gently. Write the way a colleague would in a messaging app: warm, short, no headings.`,
   ].join("\n\n");
 }
@@ -139,6 +143,8 @@ export interface HrReply {
   candidates: Candidate[];
   /** The task force name, when the candidates are a team. Null when they are alternatives. */
   team: string | null;
+  /** What HR tells a team when their task force opens. "" for alternatives, or if HR wrote none. */
+  brief: string;
   /** True if a candidate could not be read, for example in a reply that was cut off. */
   broken: boolean;
 }
@@ -146,6 +152,7 @@ export interface HrReply {
 const BLOCKS = [
   { kind: "candidate", open: CANDIDATE_OPEN, close: CANDIDATE_CLOSE },
   { kind: "team", open: TEAM_OPEN, close: TEAM_CLOSE },
+  { kind: "brief", open: BRIEF_OPEN, close: BRIEF_CLOSE },
 ] as const;
 
 /**
@@ -158,7 +165,7 @@ export function readHrReply(handlers: {
   onText: (delta: string) => void;
   onCandidate: (candidate: Candidate) => void;
 }): { push: (delta: string) => void; end: () => HrReply } {
-  const reply: HrReply = { text: "", closing: "", candidates: [], team: null, broken: false };
+  const reply: HrReply = { text: "", closing: "", candidates: [], team: null, brief: "", broken: false };
   /** Reply text not dealt with yet: text waiting to go out, or the inside of an open block. */
   let pending = "";
   let block: (typeof BLOCKS)[number] | null = null;
@@ -176,11 +183,15 @@ export function readHrReply(handlers: {
     handlers.onText(text);
   };
 
-  const finishBlock = (kind: "candidate" | "team", body: string) => {
+  const finishBlock = (kind: (typeof BLOCKS)[number]["kind"], body: string) => {
     seenBlock = true;
     fresh = true;
     if (kind === "team") {
       reply.team = clean(body, LIMITS.roomName) || null;
+      return;
+    }
+    if (kind === "brief") {
+      reply.brief = clean(body, LIMITS.hrBrief);
       return;
     }
     // Tolerate a code fence around the JSON, which some models add anyway.
@@ -205,7 +216,8 @@ export function readHrReply(handlers: {
         const end = pending.indexOf(block.close);
         if (end === -1) {
           if (final) {
-            finishBlock(block.kind, pending);
+            // A reply cut off inside the brief: half a brief is worse than none, and the office app writes one itself.
+            if (block.kind !== "brief") finishBlock(block.kind, pending);
             pending = "";
             block = null;
           }
@@ -257,6 +269,7 @@ export function readHrReply(handlers: {
       work(true);
       // A team of one is just a candidate.
       if (reply.candidates.length < 2) reply.team = null;
+      if (reply.team === null) reply.brief = "";
       return reply;
     },
   };

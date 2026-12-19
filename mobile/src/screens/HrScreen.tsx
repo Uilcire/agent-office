@@ -222,6 +222,7 @@ function CandidateCard({
 /** Under a team's cards: hire everyone at once, then open their task force. */
 function TeamBar({
   name,
+  brief,
   size,
   left,
   ready,
@@ -231,6 +232,8 @@ function TeamBar({
 }: {
   /** The task force's name. */
   name: string;
+  /** What HR will tell the team when the task force opens; '' if HR wrote nothing of its own. */
+  brief: string;
   size: number;
   /** How many of the team are not hired yet. */
   left: number;
@@ -263,8 +266,14 @@ function TeamBar({
           ? 'Everyone is hired and in this task force.'
           : ready
             ? `${size - left} of ${size} hired and in this task force.`
-            : `A team of ${size}. Hiring them puts them in a task force together.`}
+            : `A team of ${size}. Hire them and I will brief them in a task force, where whoever is best placed starts the work.`}
       </Text>
+      {brief && left > 0 ? (
+        <View style={styles.teamBrief}>
+          <Text style={styles.teamBriefTitle}>My brief to the team</Text>
+          <Text style={styles.hint}>{brief}</Text>
+        </View>
+      ) : null}
       {error && <Text style={ui.error}>{error}</Text>}
       {left > 0 && (
         <Button
@@ -418,6 +427,7 @@ export function HrScreen({
         {message && team !== null && (
           <TeamBar
             name={team}
+            brief={part.brief}
             size={options.length}
             left={left}
             ready={message.roomId !== null}
@@ -642,6 +652,8 @@ const styles = StyleSheet.create({
   brief: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   rule: { borderTopWidth: 3, borderStyle: 'dashed', borderColor: colors.border, opacity: 0.35 },
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  teamBrief: { gap: 3, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: colors.accent },
+  teamBriefTitle: { fontFamily: fonts.labelBold, fontSize: 13, color: colors.ink },
   cardHint: { marginLeft: 53 },
   actions: { alignItems: 'center', paddingVertical: 6 },
   cardHired: { backgroundColor: '#f3faf5' },

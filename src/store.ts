@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  Bot,
-  BotInput,
-  Message,
-  MessagePreview,
-  Provider,
-  ProviderInput,
-  Room,
-  RoomInput,
-  Settings,
+import {
+  HR_CHAT_ID,
+  type Bot,
+  type BotInput,
+  type Message,
+  type MessagePreview,
+  type Provider,
+  type ProviderInput,
+  type Room,
+  type RoomInput,
+  type Settings,
 } from "../shared/types";
 import { ApiError, api, sendMessage } from "./api";
 
@@ -75,7 +76,7 @@ export interface Office {
    * Send a message, or with `content` null ask a room to keep talking.
    * Resolves false if the request never reached the server.
    */
-  send: (chatId: string, content: string | null) => Promise<boolean>;
+  send: (chatId: string, content: string | null, from?: "user" | "hr") => Promise<boolean>;
   stop: (chatId: string) => void;
   clearChat: (chatId: string) => Promise<void>;
   addProvider: (input: ProviderInput) => Promise<Provider>;
@@ -194,6 +195,8 @@ export function useOffice(): Office {
     const room = await api.createRoom(input);
     loaded.current[room.id] = true;
     setMessages((all) => ({ ...all, [room.id]: [] }));
+    // Known at once, so a message sent to the new task force right away is treated as a room's.
+    roomsRef.current = [...roomsRef.current, room];
     setRooms((list) => [...list, room]);
     return room;
   }, []);
@@ -212,10 +215,10 @@ export function useOffice(): Office {
   // ---------- chatting ----------
 
   const send = useCallback(
-    async (chatId: string, content: string | null) => {
+    async (chatId: string, content: string | null, from: "user" | "hr" = "user") => {
       if (controllers.current[chatId]) {
         // Teammates are mid-task: the message steers them instead of starting a new round.
-        if (content === null) return false;
+        if (content === null || from === "hr") return false;
         const pending: Message = {
           id: `pending-${Date.now()}`,
           chatId,
@@ -253,8 +256,9 @@ export function useOffice(): Office {
           : {
               id: `pending-${Date.now()}`,
               chatId,
-              sender: "user",
-              authorId: null,
+              // HR's brief to a new team is shown as HR's, not as the user's own message.
+              sender: from === "hr" ? "bot" : "user",
+              authorId: from === "hr" ? HR_CHAT_ID : null,
               content,
               note: null,
               createdAt: Date.now(),
@@ -352,7 +356,7 @@ export function useOffice(): Office {
               }
               break;
           }
-        });
+        }, from);
         keepPartial();
       } catch (err) {
         if (controller.signal.aborted) {
