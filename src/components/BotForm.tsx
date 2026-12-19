@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   CLAUDE_MODELS,
   DEFAULT_CLAUDE_MODEL,
   EFFORTS,
   LIMITS,
-  PROVIDER_PRESETS,
   type AvatarConfig,
   type Bot,
   type BotInput,
@@ -12,10 +11,11 @@ import {
   type Provider,
   type Resume,
 } from "../../shared/types";
-import { ApiError, api } from "../api";
+import { ApiError } from "../api";
 import { randomAvatar } from "../avatar";
 import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { ResumeSections } from "./HrPane";
+import { ModelPicker } from "./ModelPicker";
 import { Modal } from "./Modal";
 
 const PRESETS: { label: string; name: string; role: string; personality: string }[] = [
@@ -91,32 +91,11 @@ export function BotForm({
   );
   const [effort, setEffort] = useState<Effort>(bot?.effort ?? "low");
   const [resume, setResume] = useState<Resume | null>(bot?.resume ?? null);
-  /** Model ids the chosen provider offers; null while they are being fetched. */
-  const [offered, setOffered] = useState<string[] | null>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const provider = providers.find((p) => p.id === providerId) ?? null;
   const usesClaude = provider?.kind === "anthropic";
-  const modelExample = PROVIDER_PRESETS.find((preset) => preset.baseUrl === provider?.baseUrl)?.modelExample ?? "model-id";
-
-  // Other providers publish their own model lists; fetch the chosen one's.
-  useEffect(() => {
-    if (!provider || provider.kind === "anthropic") {
-      setOffered([]);
-      return;
-    }
-    let current = true;
-    setOffered(null);
-    api
-      .providerModels(provider.id)
-      .then((result) => current && setOffered(result.models))
-      .catch(() => current && setOffered([]));
-    return () => {
-      current = false;
-    };
-  }, [provider?.id, provider?.kind]);
-
   const pickProvider = (id: string) => {
     const next = providers.find((p) => p.id === id) ?? null;
     setProviderId(next?.id ?? null);
@@ -272,51 +251,13 @@ export function BotForm({
               </select>
             </label>
 
-            {usesClaude && (
+            {provider && (
               <label className="field">
                 <span className="field-label">Model</span>
-                <select value={model} onChange={(event) => setModel(event.target.value)}>
-                  {!CLAUDE_MODELS.some((option) => option.id === model) && model !== "" && <option value={model}>{model}</option>}
-                  {CLAUDE_MODELS.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label} ({option.blurb.toLowerCase()})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            {provider && !usesClaude && (
-              <label className="field">
-                <span className="field-label">Model</span>
-                <input
-                  value={model}
-                  maxLength={LIMITS.model}
-                  list="provider-models"
-                  placeholder={offered === null ? "Loading models…" : `e.g. ${modelExample}`}
-                  onChange={(event) => setModel(event.target.value)}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                />
-                <datalist id="provider-models">
-                  {(offered ?? []).map((id) => (
-                    <option key={id} value={id} />
-                  ))}
-                </datalist>
+                <ModelPicker provider={provider} model={model} onChange={setModel} detailed />
               </label>
             )}
           </div>
-
-          {provider && !usesClaude && offered !== null && offered.length > 0 && model.trim() === "" && (
-            <div className="chips">
-              {offered.slice(0, 8).map((id) => (
-                <button key={id} type="button" className="chip" onClick={() => setModel(id)}>
-                  {id}
-                </button>
-              ))}
-            </div>
-          )}
 
           {providers.length === 0 && (
             <p className="field-hint">

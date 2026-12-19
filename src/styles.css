@@ -3344,3 +3344,33 @@ button.seat:hover {
   flex: none;
   margin: 8px 3px 0;
 }
+
+/* ---------- picking a model from the provider's list ---------- */
+
+.model-typed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.model-typed input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.hr-brain > select {
+  flex: 0 1 auto;
+  max-width: 260px;
+}
+
+.field .model-typed {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.field .model-typed .link-btn {
+  align-self: flex-start;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -6,18 +6,17 @@ import {
   DEFAULT_CLAUDE_MODEL,
   HR_GREETING,
   HR_NAME,
-  LIMITS,
-  PROVIDER_PRESETS,
   type AvatarConfig,
   type Candidate,
   type Provider,
   type Resume,
 } from "../../shared/types";
-import { ApiError, api } from "../api";
+import { ApiError } from "../api";
 import { HR_AVATAR, type Hr, type HrBrain, type HrMessage, type HrSaid } from "../hr";
 import { Avatar, characterName } from "./Face";
 import { LookPickers, LookPreview, StaffBadge, SurpriseButton, shuffled } from "./Look";
 import { ChatComposer } from "./ChatComposer";
+import { ModelPicker } from "./ModelPicker";
 import { Modal } from "./Modal";
 import { BackIcon, BroomIcon, CloseIcon, DiceIcon } from "./Icons";
 
@@ -344,23 +343,10 @@ function LookDialog({
 /** Picks the provider and model HR thinks with. */
 function BrainPicker({ providers, brain, onChange }: { providers: Provider[]; brain: HrBrain; onChange: (brain: HrBrain) => void }) {
   const provider = providers.find((p) => p.id === brain.providerId) ?? null;
-  const usesClaude = provider?.kind === "anthropic";
-  const [offered, setOffered] = useState<string[]>([]);
-  const example = PROVIDER_PRESETS.find((preset) => preset.baseUrl === provider?.baseUrl)?.modelExample ?? "model-id";
-
-  // Other providers publish their own model lists; fetch the chosen one's.
-  useEffect(() => {
-    setOffered([]);
-    if (!provider || provider.kind === "anthropic") return;
-    let current = true;
-    api
-      .providerModels(provider.id)
-      .then((result) => current && setOffered(result.models))
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [provider?.id, provider?.kind]);
+  // The latest brain, so that a model picked just after a change of provider lands on the new provider.
+  const latest = useRef(brain);
+  latest.current = brain;
+  const pickModel = useCallback((model: string) => onChange({ providerId: latest.current.providerId, model }), [onChange]);
 
   const pickProvider = (id: string) => {
     const next = providers.find((p) => p.id === id);
@@ -379,41 +365,7 @@ function BrainPicker({ providers, brain, onChange }: { providers: Provider[]; br
           ))}
         </select>
       </label>
-      {usesClaude ? (
-        <select
-          aria-label="Model"
-          value={brain.model}
-          onChange={(event) => onChange({ providerId: brain.providerId, model: event.target.value })}
-        >
-          {!CLAUDE_MODELS.some((option) => option.id === brain.model) && brain.model !== "" && (
-            <option value={brain.model}>{brain.model}</option>
-          )}
-          {CLAUDE_MODELS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label.replace("Claude ", "")}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <>
-          <input
-            aria-label="Model"
-            value={brain.model}
-            maxLength={LIMITS.model}
-            list="hr-models"
-            placeholder={`Model, e.g. ${example}`}
-            onChange={(event) => onChange({ providerId: brain.providerId, model: event.target.value })}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-          />
-          <datalist id="hr-models">
-            {offered.map((id) => (
-              <option key={id} value={id} />
-            ))}
-          </datalist>
-        </>
-      )}
+      {provider && <ModelPicker provider={provider} model={brain.model} onChange={pickModel} />}
     </div>
   );
 }
@@ -571,7 +523,13 @@ export function HrPane({
     );
   };
 
-  const placeholder = canChat ? (messages.length > 0 ? `Tell ${HR_NAME} what to change` : `Tell ${HR_NAME} who you need`) : `${HR_NAME} needs an AI provider first`;
+  const placeholder = canChat
+    ? messages.length > 0
+      ? `Tell ${HR_NAME} what to change`
+      : `Tell ${HR_NAME} who you need`
+    : provider
+      ? `Pick a model for ${HR_NAME} above`
+      : `${HR_NAME} needs an AI provider first`;
 
   return (
     <section className={`chat chat-hr${docked ? " is-docked" : ""}`} aria-label={`Hiring chat with ${HR_NAME}`}>

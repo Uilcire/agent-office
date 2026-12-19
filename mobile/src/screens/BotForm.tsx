@@ -1,7 +1,7 @@
 // The "hire a teammate" form, also used to edit an existing one.
 // Ported from the web app's src/components/BotForm.tsx.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -9,7 +9,6 @@ import {
   DEFAULT_CLAUDE_MODEL,
   EFFORTS,
   LIMITS,
-  PROVIDER_PRESETS,
   type AvatarConfig,
   type Bot,
   type BotInput,
@@ -17,9 +16,10 @@ import {
   type Provider,
 } from '../../../shared/types';
 import { randomAvatar } from '../core/avatar';
-import { ApiError, api } from '../core/engine';
+import { ApiError } from '../core/engine';
 import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
 import { Button, Chip, Field, Input, OptionList, Segmented, Sheet } from '../ui/controls';
+import { ModelPicker } from '../ui/ModelPicker';
 import { colors, fonts, ui } from '../ui/theme';
 
 const PRESETS: { label: string; name: string; role: string; personality: string }[] = [
@@ -91,32 +91,11 @@ export function BotForm({
   const [providerId, setProviderId] = useState<string | null>(() => (bot ? bot.providerId : (providers[0]?.id ?? null)));
   const [model, setModel] = useState(() => (bot ? bot.model : providers[0]?.kind === 'anthropic' ? DEFAULT_CLAUDE_MODEL : ''));
   const [effort, setEffort] = useState<Effort>(bot?.effort ?? 'low');
-  /** Model ids the chosen provider offers; null while they are being fetched. */
-  const [offered, setOffered] = useState<string[] | null>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const provider = providers.find((p) => p.id === providerId) ?? null;
   const usesClaude = provider?.kind === 'anthropic';
-  const modelExample = PROVIDER_PRESETS.find((preset) => preset.baseUrl === provider?.baseUrl)?.modelExample ?? 'model-id';
-
-  // Other providers publish their own model lists; fetch the chosen one's.
-  useEffect(() => {
-    if (!provider || provider.kind === 'anthropic') {
-      setOffered([]);
-      return;
-    }
-    let current = true;
-    setOffered(null);
-    api
-      .providerModels(provider.id)
-      .then((result) => current && setOffered(result.models))
-      .catch(() => current && setOffered([]));
-    return () => {
-      current = false;
-    };
-  }, [provider?.id, provider?.kind]);
-
   const pickProvider = (id: string) => {
     const next = providers.find((p) => p.id === id) ?? null;
     setProviderId(next?.id ?? null);
@@ -155,8 +134,6 @@ export function BotForm({
     ...(model !== '' && !CLAUDE_MODELS.some((option) => option.id === model) ? [{ id: model, label: model }] : []),
     ...CLAUDE_MODELS.map((option) => ({ id: option.id, label: option.label, detail: option.blurb })),
   ];
-  const suggestions = (offered ?? []).filter((id) => id.toLowerCase().includes(model.trim().toLowerCase())).slice(0, 12);
-
   return (
     <Sheet
       title={bot ? `Edit ${bot.name}` : 'Hire a teammate'}
@@ -238,22 +215,7 @@ export function BotForm({
 
       {provider && !usesClaude && (
         <Field label="Model">
-          <Input
-            value={model}
-            maxLength={LIMITS.model}
-            placeholder={offered === null ? 'Loading models…' : `e.g. ${modelExample}`}
-            onChangeText={setModel}
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-          />
-          {suggestions.length > 0 && !(suggestions.length === 1 && suggestions[0] === model.trim()) && (
-            <View style={styles.chips}>
-              {suggestions.map((id) => (
-                <Chip key={id} label={id} on={id === model.trim()} onPress={() => setModel(id)} />
-              ))}
-            </View>
-          )}
+          <ModelPicker provider={provider} model={model} onChange={setModel} />
         </Field>
       )}
 

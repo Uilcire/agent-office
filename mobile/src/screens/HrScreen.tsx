@@ -2,7 +2,7 @@
 // src/components/HrPane.tsx: the user says who they need, Harper comes back
 // with a few candidates or a whole team, and the user hires from the cards.
 
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,7 +20,8 @@ import { useFeedbackScreen } from '../feedback';
 import { HR_AVATAR, type Hr, type HrMessage, type HrSaid } from '../hr';
 import { Avatar, characterName } from '../ui/Face';
 import { LookPickers, LookPreview, SurpriseButton, shuffled } from '../ui/Look';
-import { Button, Chip, IconButton, Input, Sheet } from '../ui/controls';
+import { Button, Chip, IconButton, Sheet } from '../ui/controls';
+import { ModelPicker } from '../ui/ModelPicker';
 import { BackIcon, BroomIcon, DiceIcon } from '../ui/Icons';
 import { Markdown } from '../ui/Markdown';
 import { ChatComposer } from '../ui/ChatComposer';
@@ -307,6 +308,11 @@ function HrRow({ text }: { text: string }) {
 /** Which provider and model HR thinks with. */
 function BrainPicker({ providers, hr }: { providers: Provider[]; hr: Hr }) {
   const provider = providers.find((p) => p.id === hr.brain.providerId);
+  // The latest brain, so that a model picked just after a change of provider lands on the new provider.
+  const latest = useRef(hr.brain);
+  latest.current = hr.brain;
+  const { setBrain } = hr;
+  const pickModel = useCallback((model: string) => setBrain({ providerId: latest.current.providerId, model }), [setBrain]);
   return (
     <View style={styles.brain}>
       <Text style={styles.brainLabel}>{HR_NAME} thinks with</Text>
@@ -316,26 +322,11 @@ function BrainPicker({ providers, hr }: { providers: Provider[]; hr: Hr }) {
             key={p.id}
             label={p.name}
             on={p.id === hr.brain.providerId}
-            onPress={() => hr.setBrain({ providerId: p.id, model: p.kind === 'anthropic' ? CLAUDE_MODELS[0].id : '' })}
+            onPress={() => p.id !== hr.brain.providerId && hr.setBrain({ providerId: p.id, model: p.kind === 'anthropic' ? CLAUDE_MODELS[0].id : '' })}
           />
         ))}
       </ScrollView>
-      {provider?.kind === 'anthropic' ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.brainRow}>
-          {CLAUDE_MODELS.map((m) => (
-            <Chip key={m.id} label={m.label} on={m.id === hr.brain.model} onPress={() => hr.setBrain({ ...hr.brain, model: m.id })} />
-          ))}
-        </ScrollView>
-      ) : (
-        <Input
-          value={hr.brain.model}
-          placeholder="Model, e.g. deepseek-chat"
-          onChangeText={(model) => hr.setBrain({ ...hr.brain, model })}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.modelInput}
-        />
-      )}
+      {provider && <ModelPicker provider={provider} model={hr.brain.model} onChange={pickModel} />}
     </View>
   );
 }
@@ -571,7 +562,15 @@ export function HrScreen({
           busy={busy}
           onStop={hr.stop}
           disabled={!canChat}
-          placeholder={canChat ? (hr.messages.length > 0 ? `Tell ${HR_NAME} what to change` : `Tell ${HR_NAME} who you need`) : `${HR_NAME} needs an AI provider first`}
+          placeholder={
+            canChat
+              ? hr.messages.length > 0
+                ? `Tell ${HR_NAME} what to change`
+                : `Tell ${HR_NAME} who you need`
+              : provider
+                ? `Pick a model for ${HR_NAME} above`
+                : `${HR_NAME} needs an AI provider first`
+          }
           providers={providers}
           bottomInset={insets.bottom}
         />
@@ -600,7 +599,6 @@ const styles = StyleSheet.create({
   brain: { gap: 6, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.sand, borderBottomWidth: LINE, borderBottomColor: colors.border },
   brainLabel: { fontFamily: fonts.label, fontSize: 11, color: colors.muted, textTransform: 'uppercase' },
   brainRow: { gap: 8 },
-  modelInput: { paddingVertical: 6, fontSize: 18 },
   scroll: { padding: 14, gap: 12, flexGrow: 1 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: 53 },
   userRow: { alignItems: 'flex-end', marginLeft: 44 },
