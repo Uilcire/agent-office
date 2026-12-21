@@ -18,6 +18,14 @@ Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open 
 
 A teammate with no provider answers with a canned demo line, so the office and the task forces can be tried before adding a key.
 
+## Bring your own API key
+
+Agent Office ships with no AI key of its own. Each person who runs it adds their own key in **Settings > AI providers**: pick a provider from the list (Claude, DeepSeek, GLM, OpenAI, Kimi, Grok, OpenRouter, or any other OpenAI-compatible API), paste the key, and save. The form links to the provider's own key page, and the key is checked with the provider before it is saved. Until a key is added, the office shows a reminder and teammates give canned demo replies.
+
+- **Web app:** keys are stored in this office's own database (D1, on the server you run) and are never sent back to the browser. One deployment is one shared office, so anyone who can open it uses its saved keys. If you put it on the internet, put sign-in in front of it (for example Cloudflare Access), or let each person run their own copy.
+- **Phone app:** keys stay in the phone's keychain and are sent only to that provider.
+- Usage is billed by each provider to the key's owner.
+
 ## How hiring works
 
 New teammates join by hiring. You hire by talking to Harper from HR, who has the first desk. Say who you need in a sentence or two. Harper does not interview you first: the reply already carries candidates, and where your request left something open, each candidate makes a different choice, so picking one answers the question. Harper may add a closing offer ("if you want a gentler tone, say so"), which you can ignore.

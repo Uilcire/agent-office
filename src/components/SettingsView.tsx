@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LIMITS, PROVIDER_PRESETS, type Bot, type Provider, type ProviderInput, type Settings } from "../../shared/types";
+import { LIMITS, PROVIDER_PRESETS, presetFor, type Bot, type Provider, type ProviderInput, type Settings } from "../../shared/types";
 import { ApiError } from "../api";
 import { PencilIcon, PlusIcon, TrashIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
@@ -21,6 +21,7 @@ function ProviderForm({
   const [presetId, setPresetId] = useState(PROVIDER_PRESETS[0].id);
   const preset = PROVIDER_PRESETS.find((p) => p.id === presetId) ?? PROVIDER_PRESETS[0];
   const kind = provider?.kind ?? preset.kind;
+  const keyPreset = provider ? presetFor(provider) : preset;
 
   const [name, setName] = useState(provider?.name ?? "Claude");
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? "");
@@ -128,7 +129,16 @@ function ProviderForm({
             onChange={(event) => setApiKey(event.target.value)}
           />
           <span className="field-hint">
-            The key is checked with the provider, stored on the office server, and never sent back to this page.
+            {keyPreset?.keyUrl && (
+              <>
+                No key yet?{" "}
+                <a href={keyPreset.keyUrl} target="_blank" rel="noreferrer">
+                  Get one from {keyPreset.label.replace(/ \(.*\)$/, "")}
+                </a>
+                .{" "}
+              </>
+            )}
+            The key is checked with the provider, stored on this office's own server, and never sent back to this page.
           </span>
         </label>
 

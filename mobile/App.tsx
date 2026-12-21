@@ -245,6 +245,8 @@ function Main() {
                 onHire={hire}
                 onNewRoom={newRoom}
                 hrBusy={hr.reply !== undefined}
+                needsKey={office.providers.length === 0}
+                onOpenSettings={() => setTab('settings')}
               />
             )}
             {tab === 'chats' && (
