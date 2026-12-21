@@ -100,3 +100,7 @@ npm run build
 2. **Any provider, characters, meeting rooms** (done): several AI providers, character avatars (pixel art at first, smooth vector heads since December 2026), group rooms.
 3. **Remote access**: sign-in, deploy to Cloudflare so it runs on a server and works from anywhere, install to the iPhone home screen.
 4. **Tools and memory**: web search, working on tasks together, a separate memory for each teammate.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
