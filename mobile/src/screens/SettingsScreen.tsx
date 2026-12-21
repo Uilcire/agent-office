@@ -2,10 +2,10 @@
 // Ported from the web app's src/components/SettingsView.tsx.
 
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LIMITS, PROVIDER_PRESETS, type Bot, type Provider, type ProviderInput, type Settings } from '../../../shared/types';
+import { LIMITS, PROVIDER_PRESETS, presetFor, type Bot, type Provider, type ProviderInput, type Settings } from '../../../shared/types';
 import { ApiError } from '../core/engine';
 import { feedbackConfig } from '../feedback/config';
 import { useFeedbackScreen } from '../feedback';
@@ -30,6 +30,7 @@ function ProviderForm({
   const [presetId, setPresetId] = useState(PROVIDER_PRESETS[0].id);
   const preset = PROVIDER_PRESETS.find((p) => p.id === presetId) ?? PROVIDER_PRESETS[0];
   const kind = provider?.kind ?? preset.kind;
+  const keyPreset = provider ? presetFor(provider) : preset;
 
   const [name, setName] = useState(provider?.name ?? 'Claude');
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
@@ -117,6 +118,15 @@ function ProviderForm({
           spellCheck={false}
           onChangeText={setApiKey}
         />
+        {keyPreset?.keyUrl ? (
+          <Text
+            accessibilityRole="link"
+            style={styles.keyLink}
+            onPress={() => void Linking.openURL(keyPreset.keyUrl).catch(() => {})}
+          >
+            No key yet? Get one from {keyPreset.label.replace(/ \(.*\)$/, '')}
+          </Text>
+        ) : null}
       </Field>
 
       {error && <Text style={ui.error}>{error}</Text>}
@@ -341,4 +351,5 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: colors.teal },
   providerName: { fontFamily: fonts.label, fontSize: 11, color: colors.ink },
   start: { alignSelf: 'flex-start' },
+  keyLink: { fontFamily: fonts.body, fontSize: 13, color: colors.accent, textDecorationLine: 'underline', marginTop: 6 },
 });

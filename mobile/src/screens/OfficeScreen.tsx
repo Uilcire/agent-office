@@ -86,6 +86,8 @@ export function OfficeScreen({
   onHire,
   onNewRoom,
   hrBusy,
+  needsKey,
+  onOpenSettings,
 }: {
   /** True while Harper from HR is writing in the hiring chat. */
   hrBusy: boolean;
@@ -100,6 +102,9 @@ export function OfficeScreen({
   onOpenChat: (chatId: string) => void;
   onHire: () => void;
   onNewRoom: () => void;
+  /** True while no AI provider is saved, so every teammate gives demo replies. */
+  needsKey: boolean;
+  onOpenSettings: () => void;
 }) {
   useFeedbackScreen('Office');
   const insets = useSafeAreaInsets();
@@ -113,6 +118,22 @@ export function OfficeScreen({
         {count} teammate{count === 1 ? '' : 's'}
         {working > 0 ? ` · ${working} working` : ''}
       </Text>
+
+      {needsKey && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add your own AI key in Settings"
+          onPress={onOpenSettings}
+          style={({ pressed }) => [styles.keyBanner, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.keyTitle}>Bring your own AI key</Text>
+          <Text style={styles.keyText}>
+            Teammates think with your own Claude, DeepSeek, OpenAI or other API key. Until you add one, they give canned demo
+            replies.
+          </Text>
+          <Text style={styles.keyAction}>Add your API key ›</Text>
+        </Pressable>
+      )}
 
       <View style={styles.list}>
         <TeamCard bot={HR_BOT} typing={hrBusy} unread={false} onPress={onHire} />
@@ -207,6 +228,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   pressed: { backgroundColor: '#faf9f7' },
+  keyBanner: { marginTop: 14, padding: 14, borderRadius: RADIUS, backgroundColor: '#fff7e0', gap: 4 },
+  keyTitle: { fontFamily: fonts.label, fontSize: 15, color: '#5c4300' },
+  keyText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: '#5c4300' },
+  keyAction: { fontFamily: fonts.label, fontSize: 14, color: colors.accent, marginTop: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   presence: {
     position: 'absolute',

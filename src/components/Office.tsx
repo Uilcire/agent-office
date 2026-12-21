@@ -69,6 +69,8 @@ export function OfficeView({
   onOpenChat,
   onHire,
   onNewRoom,
+  needsKey,
+  onOpenSettings,
 }: {
   officeName: string;
   bots: Bot[];
@@ -86,6 +88,9 @@ export function OfficeView({
   /** Open the hiring chat with HR. */
   onHire: () => void;
   onNewRoom: () => void;
+  /** True while no AI provider is saved, so every teammate gives demo replies. */
+  needsKey: boolean;
+  onOpenSettings: () => void;
 }) {
   const working = bots.filter((bot) => typingBots.has(bot.id)).length;
   const count = bots.length + 1;
@@ -112,6 +117,18 @@ export function OfficeView({
           </button>
         </div>
       </header>
+
+      {needsKey && (
+        <div className="key-banner" role="note">
+          <span>
+            <strong>Bring your own AI key.</strong> Teammates think with your own Claude, DeepSeek, OpenAI or other API key.
+            Until you add one, they give canned demo replies.
+          </span>
+          <button type="button" className="btn btn-primary" onClick={onOpenSettings}>
+            Add your API key
+          </button>
+        </div>
+      )}
 
       <div className="team-grid">
         <TeamCard bot={HR_BOT} typing={hrBusy} unread={false} selected={selectedId === HR_BOT.id} onOpen={onHire} />

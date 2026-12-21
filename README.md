@@ -4,7 +4,19 @@ A calm little office app: each card is an AI teammate with its own name, job, pe
 
 Teammates think with whichever AI provider you give them: Claude, or any provider with an OpenAI-compatible API (DeepSeek, GLM, Kimi, Grok, OpenAI, OpenRouter and others). You add a provider and its API key in Settings, then pick a provider and model for each teammate.
 
-## Run it
+## Run it on your own computer
+
+Agent Office is meant to run locally: each person runs their own copy on localhost, with their own API keys. There is no shared public site to sign up on.
+
+You need [Node.js](https://nodejs.org) 22.12 or newer (20.19+ also works) and git.
+
+```bash
+git clone https://github.com/Uilcire/agent-office.git
+```
+
+```bash
+cd agent-office
+```
 
 ```bash
 npm install
@@ -14,9 +26,18 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5180. To use it from a phone on the same Wi-Fi, open the `Network` address that the dev command prints (for example `http://192.168.x.x:5180`).
+Then open http://localhost:5180 and add your API key (see below). Your teammates, chats and keys are saved in a local database under `.cloudflare/state/`, on your computer only. To use it from a phone on the same Wi-Fi, open the `Network` address that the dev command prints (for example `http://192.168.x.x:5180`).
 
 A teammate with no provider answers with a canned demo line, so the office and the task forces can be tried before adding a key.
+
+## Bring your own API key
+
+Agent Office ships with no AI key of its own. Each person who runs it adds their own key in **Settings > AI providers**: pick a provider from the list (Claude, DeepSeek, GLM, OpenAI, Kimi, Grok, OpenRouter, or any other OpenAI-compatible API), paste the key, and save. The form links to the provider's own key page, and the key is checked with the provider before it is saved. Until a key is added, the office shows a reminder and teammates give canned demo replies.
+
+- **Web app on localhost:** keys are stored in your local database and are never sent back to the browser page.
+- **If you deploy it yourself:** one deployment is one shared office, so anyone who can open it uses its saved keys. Keep a deployment private to yourself (for example behind Cloudflare Access); don't share it as a public site.
+- **Phone app:** keys stay in the phone's keychain and are sent only to that provider.
+- Usage is billed by each provider to the key's owner.
 
 ## How hiring works
 

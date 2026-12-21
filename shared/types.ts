@@ -74,19 +74,21 @@ export interface ProviderPreset {
   baseUrl: string | null;
   /** An example model id, shown only as placeholder text. */
   modelExample: string;
+  /** The provider's own page where a user creates an API key; empty when unknown. */
+  keyUrl: string;
 }
 
 // The addresses below are each provider's published OpenAI-style endpoint.
 // They can be edited when adding the provider, in case one has moved.
 export const PROVIDER_PRESETS: ProviderPreset[] = [
-  { id: "anthropic", label: "Claude (Anthropic)", kind: "anthropic", baseUrl: null, modelExample: "claude-opus-5-5" },
-  { id: "deepseek", label: "DeepSeek", kind: "openai", baseUrl: "https://api.deepseek.com", modelExample: "deepseek-chat" },
-  { id: "zhipu", label: "GLM (Zhipu)", kind: "openai", baseUrl: "https://open.bigmodel.cn/api/paas/v4", modelExample: "glm-4-plus" },
-  { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1", modelExample: "gpt-4o" },
-  { id: "moonshot", label: "Kimi (Moonshot)", kind: "openai", baseUrl: "https://api.moonshot.cn/v1", modelExample: "moonshot-v1-8k" },
-  { id: "xai", label: "Grok (xAI)", kind: "openai", baseUrl: "https://api.x.ai/v1", modelExample: "grok-3" },
-  { id: "openrouter", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", modelExample: "deepseek/deepseek-chat" },
-  { id: "custom", label: "Other (OpenAI-compatible)", kind: "openai", baseUrl: "", modelExample: "model-id" },
+  { id: "anthropic", label: "Claude (Anthropic)", kind: "anthropic", baseUrl: null, modelExample: "claude-opus-5-5", keyUrl: "https://platform.claude.com/settings/keys" },
+  { id: "deepseek", label: "DeepSeek", kind: "openai", baseUrl: "https://api.deepseek.com", modelExample: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys" },
+  { id: "zhipu", label: "GLM (Zhipu)", kind: "openai", baseUrl: "https://open.bigmodel.cn/api/paas/v4", modelExample: "glm-4-plus", keyUrl: "https://bigmodel.cn/usercenter/proj-mgmt/apikeys" },
+  { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1", modelExample: "gpt-4o", keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "moonshot", label: "Kimi (Moonshot)", kind: "openai", baseUrl: "https://api.moonshot.cn/v1", modelExample: "moonshot-v1-8k", keyUrl: "https://platform.moonshot.cn/console/api-keys" },
+  { id: "xai", label: "Grok (xAI)", kind: "openai", baseUrl: "https://api.x.ai/v1", modelExample: "grok-3", keyUrl: "https://console.x.ai" },
+  { id: "openrouter", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", modelExample: "deepseek/deepseek-chat", keyUrl: "https://openrouter.ai/settings/keys" },
+  { id: "custom", label: "Other (OpenAI-compatible)", kind: "openai", baseUrl: "", modelExample: "model-id", keyUrl: "" },
 ];
 
 export interface ModelOption {
@@ -363,3 +365,9 @@ export const LIMITS = {
   resumeItems: 8,
   hrTurns: 80,
 };
+
+/** The preset a saved provider was made from, matched by kind and address. */
+export function presetFor(provider: { kind: ProviderKind; baseUrl: string | null }): ProviderPreset | undefined {
+  if (provider.kind === "anthropic") return PROVIDER_PRESETS.find((preset) => preset.kind === "anthropic");
+  return PROVIDER_PRESETS.find((preset) => preset.kind === "openai" && preset.baseUrl !== "" && preset.baseUrl === provider.baseUrl);
+}

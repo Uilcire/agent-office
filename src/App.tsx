@@ -254,6 +254,8 @@ export function App() {
             onOpenChat={openChat}
             onHire={talkToHr}
             onNewRoom={() => setDialog({ kind: "new-room" })}
+            needsKey={office.providers.length === 0}
+            onOpenSettings={() => navigate("settings")}
           />
         )}
 
