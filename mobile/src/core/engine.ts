@@ -44,6 +44,15 @@ import { HR_LOST_NOTE, hrSystemPrompt, parseResume, readHrReply } from './hr';
 import { uuid } from './id';
 import { describeError, listModels, streamCompletion, streamDemoReply, verifyProvider, type ReplyResult } from './llm';
 import { PHONE_PROMPT, WRITING_PROMPT } from '../../../shared/tools';
+import {
+  RECAP_SYSTEM,
+  YOU,
+  buildRecap,
+  plainRecapSummary,
+  plainText,
+  recapTranscript,
+  type RecapSummary,
+} from '../../../shared/recap';
 
 /** A failure with a message to show the user. */
 export class ApiError extends Error {}
@@ -217,6 +226,49 @@ export const api = {
  * message cannot be sent at all. Aborting `signal` stops the current reply,
  * keeps its text so far, and skips the teammates who had not spoken yet.
  */
+// ---------- a task force's Recap ----------
+
+/**
+ * The "while you were away" paragraph for a task force's Recap, as the web
+ * server's POST /api/rooms/:id/recap writes it: a quick, low-effort call to the
+ * first teammate with a provider (Claude Haiku when that is Claude), or a plain
+ * count when nobody has a provider or the call fails.
+ */
+export async function recapSummary(roomId: string): Promise<RecapSummary> {
+  const room = await db.getRoom(roomId);
+  if (!room) throw new ApiError('That task force no longer exists.');
+  const [messages, office] = await Promise.all([db.listMessages(room.id), db.loadOffice()]);
+  const members = room.memberIds.map((id) => office.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => !!bot);
+  const recap = buildRecap(messages, members, office.bots);
+  const recent = recap.rounds.slice(-Math.max(1, recap.recentRounds));
+  const fallback: RecapSummary = { summary: plainRecapSummary(recent, office.bots), ai: false, lastMessageId: recap.lastMessageId };
+  if (!recent.some((r) => r.events.some((e) => e.from !== YOU))) return fallback;
+
+  const chair = members.find((bot) => bot.providerId !== null);
+  const provider = chair?.providerId ? await db.getProviderSecret(chair.providerId) : null;
+  if (!chair || !provider) return fallback;
+  const models = provider.kind === 'anthropic' && chair.model !== FLOOR_CLAUDE_MODEL ? [FLOOR_CLAUDE_MODEL, chair.model] : [chair.model];
+  const transcript = recapTranscript(recent, messages, office.bots);
+  for (const model of models) {
+    try {
+      const result = await streamCompletion({
+        provider,
+        model,
+        effort: 'low',
+        system: RECAP_SYSTEM,
+        turns: [{ role: 'user', content: `The chat while the user was away:\n\n${transcript}\n\nWrite the summary now.` }],
+        signal: new AbortController().signal,
+        onText: () => {},
+      });
+      const summary = plainText(result.text).trim();
+      if (summary) return { summary, ai: true, lastMessageId: recap.lastMessageId };
+    } catch (err) {
+      console.warn(`Writing the recap with ${model} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return fallback;
+}
+
 /** Save a message sent while teammates are still working in this chat; the running reply reads it at its next step. */
 export async function steer(chatId: string, content: string): Promise<Message> {
   const checked = text(content, 'Message', LIMITS.message);

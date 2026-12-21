@@ -7,6 +7,7 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   LayoutAnimation,
   PanResponder,
   Platform,
@@ -33,6 +34,7 @@ import * as db from '../core/db';
 import { FileIcon } from '../ui/Icons';
 import { ChatComposer } from '../ui/ChatComposer';
 import { RoomScene } from '../ui/RoomScene';
+import { RecapView } from '../ui/RecapView';
 import { colors, fonts, LINE, ui } from '../ui/theme';
 import { roleKindOf } from '../../../shared/roles';
 import { RoleBar } from './RoleScreen';
@@ -330,12 +332,51 @@ export function ChatScreen({
     stickToBottom.current = true;
   }, [chatId]);
 
+  // A task force has two views: the Recap (who said what to whom) and the full chat.
+  // It opens on the Recap when the team said 3 or more things since the user last wrote.
+  const [view, setView] = useState<'chat' | 'recap'>('chat');
+  const viewChosen = useRef<string | null>(null);
+  const savedMessages = useMemo(() => (entries ?? []).filter((entry): entry is Message => !isNotice(entry)), [entries]);
+  useEffect(() => {
+    if (entries === undefined || viewChosen.current === chatId) return;
+    viewChosen.current = chatId;
+    let lastUser = -1;
+    savedMessages.forEach((m, i) => {
+      if (m.sender === 'user') lastUser = i;
+    });
+    const unseen = savedMessages.slice(lastUser + 1).filter((m) => m.sender === 'bot').length;
+    setView(isRoom && !busy && unseen >= 3 ? 'recap' : 'chat');
+  }, [chatId, entries, savedMessages, isRoom, busy]);
+
+  // "Read it in the chat": switch to the chat, bring that message to the middle and flash it.
+  const rowY = useRef(new Map<string, number>());
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const openMessage = (id: string) => {
+    stickToBottom.current = false;
+    setView('chat');
+    setFlashId(id);
+  };
+  useEffect(() => {
+    if (!flashId) return;
+    const scroll = setTimeout(() => {
+      const y = rowY.current.get(flashId);
+      if (y !== undefined) scroller.current?.scrollTo({ y: Math.max(0, y - 160), animated: true });
+    }, 250);
+    const clear = setTimeout(() => setFlashId(null), 1850);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(clear);
+    };
+  }, [flashId]);
+  const showRecap = isRoom && view === 'recap';
+
 
   const submit = async (content: string) => {
     const trimmed = content.trim();
     if (!trimmed) return;
     setDraft('');
     stickToBottom.current = true;
+    setView('chat');
     const reached = await onSend(trimmed);
     if (!reached) setDraft((current) => (current === '' ? trimmed : current));
   };
@@ -343,6 +384,7 @@ export function ChatScreen({
   const keepGoing = () => {
     if (busy) return;
     stickToBottom.current = true;
+    setView('chat');
     void onSend(null);
   };
 
@@ -390,12 +432,12 @@ export function ChatScreen({
       {!isRoom && onOpenRole && roleKindOf(chat.bot.role) && (
         <RoleBar bot={chat.bot} kind={roleKindOf(chat.bot.role)!} onPress={onOpenRole} />
       )}
-      {isRoom && sceneShown && (
+      {isRoom && sceneShown && !showRecap && (
         <View style={styles.stage}>
           <RoomScene members={members} speakingId={turn?.authorId ?? null} onPick={mention} />
         </View>
       )}
-      {isRoom && (
+      {isRoom && !showRecap && (
         <Pressable
           style={styles.stageBar}
           onPress={toggleScene}
@@ -409,7 +451,34 @@ export function ChatScreen({
         </Pressable>
       )}
 
-      {demoCount > 0 && !keyboardOpen && (
+      {isRoom && hasMessages && (
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {(['recap', 'chat'] as const).map((tab) => (
+            <Pressable
+              key={tab}
+              style={[styles.tab, view === tab && styles.tabOn]}
+              onPress={() => setView(tab)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: view === tab }}
+            >
+              <Text style={[styles.tabText, view === tab && styles.tabTextOn]}>{tab === 'recap' ? 'Recap' : 'Full chat'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {showRecap && isRoom && (
+        <RecapView
+          roomId={chat.room.id}
+          members={chat.members}
+          bots={bots}
+          messages={savedMessages}
+          busy={busy}
+          onOpenMessage={openMessage}
+        />
+      )}
+
+      {demoCount > 0 && !keyboardOpen && !showRecap && (
         <Pressable style={styles.banner} onPress={onOpenSettings}>
           <Text style={styles.bannerText}>
             {isRoom
@@ -420,6 +489,7 @@ export function ChatScreen({
         </Pressable>
       )}
 
+      {!showRecap && (
       <ScrollView
         ref={scroller}
         style={{ flex: 1 }}
@@ -467,9 +537,14 @@ export function ChatScreen({
               </Text>
             );
           }
+          const place = {
+            onLayout: (e: LayoutChangeEvent) => rowY.current.set(entry.id, e.nativeEvent.layout.y),
+            style: [styles.place, flashId === entry.id && styles.flash],
+          };
           if (entry.sender === 'user') {
             return (
-              <View key={entry.id} style={styles.userRow}>
+              <View key={entry.id} {...place}>
+              <View style={styles.userRow}>
                 <View style={[styles.bubble, styles.userBubble]}>
                   <Text selectable style={styles.userText}>
                     {entry.content}
@@ -477,17 +552,23 @@ export function ChatScreen({
                 </View>
                 <Text style={styles.meta}>{timeLabel(entry.createdAt)}</Text>
               </View>
+              </View>
             );
           }
           // HR speaks in a task force only to brief a team it has just hired.
           const author = entry.authorId === HR_CHAT_ID ? HR_SPEAKER : (bots.find((bot) => bot.id === entry.authorId) ?? null);
-          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
+          return (
+            <View key={entry.id} {...place}>
+              <BotRow author={author} showName={isRoom} text={entry.content} message={entry} files={files} />
+            </View>
+          );
         })}
 
         {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}
 
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
+      )}
 
       {hasMessages && !busy && members.length > 0 && (
         <View style={styles.actions}>
@@ -535,6 +616,21 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 8,
   },
+  tabs: {
+    flexDirection: 'row',
+    gap: 4,
+    margin: 10,
+    marginBottom: 4,
+    padding: 3,
+    borderRadius: 12,
+    backgroundColor: colors.sand,
+  },
+  tab: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  tabOn: { backgroundColor: colors.card, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  tabText: { fontFamily: fonts.label, fontSize: 14, color: colors.muted },
+  tabTextOn: { color: colors.ink },
+  place: { borderRadius: 12 },
+  flash: { backgroundColor: colors.accentSoft },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
