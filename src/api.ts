@@ -13,6 +13,7 @@ import type {
   StreamEvent,
 } from "../shared/types";
 import type { FileEntry, OfficeFile } from "../shared/tools";
+import type { RecapSummary } from "../shared/recap";
 
 export class ApiError extends Error {}
 
@@ -44,6 +45,8 @@ export const api = {
   /** Send a message to a chat whose teammates are still working; they read it at their next step. */
   steer: (chatId: string, content: string) =>
     request<{ message: Message }>("POST", `/api/chats/${chatId}/steer`, { content }).then((r) => r.message),
+  /** The "while you were away" paragraph for a task force's Recap. */
+  recapSummary: (roomId: string) => request<RecapSummary>("POST", `/api/rooms/${roomId}/recap`, {}),
   files: () => request<{ files: FileEntry[] }>("GET", "/api/files").then((r) => r.files),
   readFile: (path: string) => request<{ file: OfficeFile }>("GET", `/api/file?path=${encodeURIComponent(path)}`).then((r) => r.file),
   writeFile: (path: string, content: string) =>

@@ -14,6 +14,7 @@ import {
   type StreamEvent,
 } from "../shared/types";
 import { normalizeAvatar } from "../shared/avatar";
+import { RECAP_SYSTEM, YOU, buildRecap, plainRecapSummary, plainText, recapTranscript } from "../shared/recap";
 import {
   CONTINUE_NUDGE,
   KICKOFF_NUDGE,
@@ -357,6 +358,49 @@ app.post("/api/chats/:id/steer", async (c) => {
 
 app.get("/api/chats/:id/messages", async (c) => {
   return c.json(await db.listMessages(c.env.DB, c.req.param("id")));
+});
+
+/**
+ * The "while you were away" paragraph for a task force's Recap: a short
+ * summary of everything since the user's last message, written by a quick,
+ * low-effort call to the first teammate with a provider (Claude Haiku when
+ * that is Claude). Falls back to a plain count when nobody has a provider or
+ * the call fails. Nothing is saved; the client keeps the answer per message.
+ */
+app.post("/api/rooms/:id/recap", async (c) => {
+  const database = c.env.DB;
+  const room = await db.getRoom(database, c.req.param("id"));
+  if (!room) throw new InputError("That task force no longer exists.");
+  const [messages, office] = await Promise.all([db.listMessages(database, room.id), db.loadOffice(database)]);
+  const members = room.memberIds.map((id) => office.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => !!bot);
+  const recap = buildRecap(messages, members, office.bots);
+  const recent = recap.rounds.slice(-Math.max(1, recap.recentRounds));
+  const fallback = { summary: plainRecapSummary(recent, office.bots), ai: false, lastMessageId: recap.lastMessageId };
+  if (!recent.some((r) => r.events.some((e) => e.from !== YOU))) return c.json(fallback);
+
+  const chair = members.find((bot) => bot.providerId !== null);
+  const provider = chair?.providerId ? await db.getProviderSecret(database, chair.providerId) : null;
+  if (!chair || !provider) return c.json(fallback);
+  const models = provider.kind === "anthropic" && chair.model !== FLOOR_CLAUDE_MODEL ? [FLOOR_CLAUDE_MODEL, chair.model] : [chair.model];
+  const transcript = recapTranscript(recent, messages, office.bots);
+  for (const model of models) {
+    try {
+      const result = await streamCompletion({
+        provider,
+        model,
+        effort: "low",
+        system: RECAP_SYSTEM,
+        turns: [{ role: "user", content: `The chat while the user was away:\n\n${transcript}\n\nWrite the summary now.` }],
+        signal: c.req.raw.signal,
+        onText: () => {},
+      });
+      const summary = plainText(result.text).trim();
+      if (summary) return c.json({ summary, ai: true, lastMessageId: recap.lastMessageId });
+    } catch (err) {
+      console.error(`Writing the recap with ${model} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return c.json(fallback);
 });
 
 app.delete("/api/chats/:id/messages", async (c) => {

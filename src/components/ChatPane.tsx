@@ -15,6 +15,7 @@ import { api } from "../api";
 import { useOpenFile } from "../fileLinks";
 import { FileIcon } from "./Icons";
 import { rehypeTableLabels } from "../markdownTables";
+import { RecapView } from "./RecapView";
 
 const NOTE_LABELS: Record<NonNullable<Message["note"]>, string> = {
   stopped: "Stopped early",
@@ -110,6 +111,7 @@ const HR_SPEAKER: Bot = { ...HR_BOT, name: HR_ROOM_NAME };
 
 /** A reply, finished or still being written. In a room it carries the author's name. */
 function BotRow({
+  id,
   author,
   showName,
   text,
@@ -117,6 +119,8 @@ function BotRow({
   activity,
   files = [],
 }: {
+  /** The element id, so the Recap can scroll to this message. */
+  id?: string;
   /** Workspace paths, to show a card for each file the reply mentions. */
   files?: string[];
   author: Bot | null;
@@ -142,7 +146,7 @@ function BotRow({
   if (!text) return typing;
   return (
     <>
-    <div className="msg msg-bot">
+    <div className="msg msg-bot" id={id}>
       {author ? <Avatar config={author.avatar} size={34} /> : <span className="avatar avatar-gone" />}
       <div className="msg-body">
         {showName && <div className="msg-author">{author?.name ?? "Former teammate"}</div>}
@@ -202,6 +206,10 @@ export function ChatPane({
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
+  /** In a task force: the Recap of who said what to whom, or the full chat. */
+  const [view, setView] = useState<"chat" | "recap">("chat");
+  /** A message to scroll to and flash once the full chat is showing. */
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   const isRoom = chat.kind === "room";
   const chatId = isRoom ? chat.room.id : chat.bot.id;
@@ -241,7 +249,36 @@ export function ChatPane({
   useEffect(() => {
     setDraft("");
     stickToBottom.current = true;
+    setFocusId(null);
   }, [chatId]);
+
+  // A task force opens on its Recap when teammates said several things since the
+  // user last wrote; otherwise on the chat. Decided once per chat, when it loads.
+  const loaded = entries !== undefined;
+  useEffect(() => {
+    if (!isRoom || !loaded) {
+      setView("chat");
+      return;
+    }
+    const saved = (entries ?? []).filter((entry): entry is Message => !isNotice(entry));
+    const lastUser = saved.map((m) => m.sender).lastIndexOf("user");
+    const since = saved.slice(lastUser + 1).filter((m) => m.sender === "bot").length;
+    setView(since >= 3 && !busy ? "recap" : "chat");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId, loaded]);
+
+  // After "Read it in the chat": scroll to that message and flash it.
+  useLayoutEffect(() => {
+    if (view !== "chat" || !focusId) return;
+    const el = document.getElementById(`msg-${focusId}`);
+    if (!el) return;
+    stickToBottom.current = false;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("is-flash");
+    const timer = window.setTimeout(() => el.classList.remove("is-flash"), 1600);
+    setFocusId(null);
+    return () => window.clearTimeout(timer);
+  }, [view, focusId]);
 
   // Follow new text while the reader is at the bottom; leave them alone if they scrolled up.
   useLayoutEffect(() => {
@@ -255,6 +292,7 @@ export function ChatPane({
     if (!trimmed) return;
     setDraft("");
     stickToBottom.current = true;
+    setView("chat");
     const reached = await onSend(trimmed);
     if (!reached) setDraft((current) => (current === "" ? trimmed : current));
   };
@@ -262,6 +300,7 @@ export function ChatPane({
   const keepGoing = () => {
     if (busy) return;
     stickToBottom.current = true;
+    setView("chat");
     void onSend(null);
   };
 
@@ -333,12 +372,43 @@ export function ChatPane({
       {!isRoom && roleKind && <RoleBar bot={chat.bot} kind={roleKind} onOpen={() => setRoleFor(chatId)} />}
 
       {isRoom && (
+        <div className="chat-tabs" role="tablist" aria-label="View">
+          {(["recap", "chat"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={view === tab}
+              className={`chat-tab${view === tab ? " is-on" : ""}`}
+              onClick={() => setView(tab)}
+            >
+              {tab === "recap" ? "Recap" : "Full chat"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isRoom && view === "recap" && (
+        <RecapView
+          roomId={chatId}
+          members={members}
+          bots={bots}
+          messages={(entries ?? []).filter((entry): entry is Message => !isNotice(entry))}
+          busy={busy}
+          onOpenMessage={(id) => {
+            setFocusId(id);
+            setView("chat");
+          }}
+        />
+      )}
+
+      {isRoom && view === "chat" && (
         <div className="chat-stage">
           <RoomScene name={chat.room.name} members={members} speakingId={turn?.authorId ?? null} onPick={mention} />
         </div>
       )}
 
-      {demoCount > 0 && (
+      {demoCount > 0 && (!isRoom || view === "chat") && (
         <button type="button" className="chat-banner" onClick={onOpenSettings}>
           {isRoom
             ? `${demoCount === members.length ? "Everyone here is" : `${demoCount} of ${members.length} here ${demoCount === 1 ? "is" : "are"}`} in demo mode, with canned replies. `
@@ -347,6 +417,7 @@ export function ChatPane({
         </button>
       )}
 
+      {(!isRoom || view === "chat") && (
       <div
         className="chat-scroll"
         ref={scroller}
@@ -387,7 +458,7 @@ export function ChatPane({
           }
           if (entry.sender === "user") {
             return (
-              <div key={entry.id} className="msg msg-user">
+              <div key={entry.id} className="msg msg-user" id={`msg-${entry.id}`}>
                 <div className="msg-body">
                   <div className="msg-bubble">{entry.content}</div>
                   <div className="msg-meta">{timeLabel(entry.createdAt)}</div>
@@ -397,7 +468,7 @@ export function ChatPane({
           }
           // HR speaks in a task force only to brief a team it has just hired.
           const author = entry.authorId === HR_CHAT_ID ? HR_SPEAKER : (bots.find((bot) => bot.id === entry.authorId) ?? null);
-          return <BotRow key={entry.id} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
+          return <BotRow key={entry.id} id={`msg-${entry.id}`} author={author} showName={isRoom} text={entry.content} message={entry} files={files} />;
         })}
 
         {busy && speaker && <BotRow author={speaker} showName={isRoom} text={turn.text} message={null} activity={turn.activity} />}
@@ -408,6 +479,7 @@ export function ChatPane({
           </p>
         )}
       </div>
+      )}
 
       {hasMessages && !busy && members.length > 0 && (
         <div className="chat-actions">

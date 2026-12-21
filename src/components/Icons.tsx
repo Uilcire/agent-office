@@ -129,6 +129,12 @@ export const PlayIcon = (p: Props) => (
   </Icon>
 );
 
+export const PauseIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
 export const TeamIcon = (p: Props) => (
   <Icon {...p}>
     <circle cx="9" cy="9" r="3.200" />
