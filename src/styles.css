@@ -3679,3 +3679,21 @@ button.seat:hover {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Shown on the office floor until the user adds their own AI provider key. */
+.key-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff7e0;
+  color: #5c4300;
+  line-height: 1.45;
+}
+
+.key-banner span {
+  flex: 1 1 260px;
+}
